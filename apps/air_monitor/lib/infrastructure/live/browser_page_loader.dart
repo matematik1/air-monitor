@@ -51,8 +51,9 @@ Future<WebViewController> createBrowser({NavigationDelegate? delegate}) async {
 
 /// Loads result pages out of sight and hands over the data they carry.
 final class BrowserPageLoader implements PageLoader {
-  BrowserPageLoader({this.timeout = const Duration(seconds: 30)});
+  BrowserPageLoader({this.timeout = const Duration(seconds: 75)});
 
+  /// Slow phones need most of it; without a connection the load fails at once.
   final Duration timeout;
   Future<WebViewController>? _browser;
   bool _finished = false;
@@ -60,7 +61,7 @@ final class BrowserPageLoader implements PageLoader {
 
   /// How long to look for the data after the page has finished loading.
   static const Duration _grace = Duration(seconds: 6);
-  static const Duration _poll = Duration(milliseconds: 300);
+  static const Duration _poll = Duration(milliseconds: 500);
 
   /// Marks the document that is about to be replaced, so its prices cannot
   /// be taken for the answer to the next question.

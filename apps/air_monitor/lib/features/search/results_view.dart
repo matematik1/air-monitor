@@ -217,7 +217,10 @@ class _ResultsViewState extends State<ResultsView> {
               const SizedBox(height: 12),
             ],
           ],
-        ] else if (done && _confirmed == null)
+        ] else if (done && hasLive)
+          // The live part above says what there is and why.
+          Wrap(spacing: 10, runSpacing: 10, children: _manualLinks(context))
+        else if (done)
           EmptyState(
             icon: Icons.travel_explore,
             title: l10n.noResultsTitle,
