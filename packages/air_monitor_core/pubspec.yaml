@@ -1,0 +1,15 @@
+name: air_monitor_core
+description: >-
+  Pure-Dart domain core for Air Monitor: exact money, search criteria with
+  validation limits, and the normalized FlightSearchProvider contract.
+  No Flutter, no I/O, no secrets.
+version: 0.1.0
+publish_to: none
+
+environment:
+  sdk: ^3.5.0
+
+# Runtime dependencies are intentionally empty.
+dev_dependencies:
+  # BSD-3-Clause, maintained by the Dart team (github.com/dart-lang/test).
+  test: ^1.25.0

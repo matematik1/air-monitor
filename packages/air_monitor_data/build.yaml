@@ -1,0 +1,9 @@
+targets:
+  $default:
+    builders:
+      drift_dev:
+        options:
+          # ISO-8601 text keeps UTC instants exact to the millisecond and
+          # readable in exports.
+          store_date_time_values_as_text: true
+          named_parameters: true

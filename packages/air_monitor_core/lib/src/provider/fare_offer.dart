@@ -1,0 +1,216 @@
+import '../money/money.dart';
+import '../search/search_criteria.dart';
+import 'freshness.dart';
+import 'provider_descriptor.dart';
+import 'seller_link.dart';
+
+/// An instant plus the airport's UTC offset at that instant, so local times
+/// are shown correctly and durations are computed from UTC, not by
+/// subtracting two different local clocks.
+final class ScheduledTime {
+  ScheduledTime({required DateTime utc, required this.utcOffsetMinutes})
+      : utc = utc.toUtc() {
+    if (utcOffsetMinutes < -12 * 60 || utcOffsetMinutes > 14 * 60) {
+      throw ArgumentError.value(utcOffsetMinutes, 'utcOffsetMinutes');
+    }
+  }
+
+  final DateTime utc;
+  final int utcOffsetMinutes;
+
+  /// Wall-clock time at the airport (fields only; the zone is not attached).
+  DateTime get airportLocal => utc.add(Duration(minutes: utcOffsetMinutes));
+}
+
+/// One flight segment.
+final class Segment {
+  Segment({
+    required this.carrier,
+    required this.flightNumber,
+    required this.from,
+    required this.to,
+    required this.departure,
+    required this.arrival,
+  }) {
+    if (!_carrierPattern.hasMatch(carrier)) {
+      throw ArgumentError.value(carrier, 'carrier', 'Expected IATA designator');
+    }
+    if (!_flightPattern.hasMatch(flightNumber)) {
+      throw ArgumentError.value(flightNumber, 'flightNumber');
+    }
+    if (!_airportPattern.hasMatch(from) || !_airportPattern.hasMatch(to)) {
+      throw ArgumentError('Segment airports must be 3-letter IATA codes');
+    }
+    if (!arrival.utc.isAfter(departure.utc)) {
+      throw ArgumentError('Segment arrival must be after departure');
+    }
+  }
+
+  static final RegExp _carrierPattern = RegExp(r'^[A-Z0-9]{2}$');
+  static final RegExp _flightPattern = RegExp(r'^\d{1,4}[A-Z]?$');
+  static final RegExp _airportPattern = RegExp(r'^[A-Z]{3}$');
+
+  /// Marketing carrier IATA designator, e.g. `PS`.
+  final String carrier;
+  final String flightNumber;
+  final String from;
+  final String to;
+  final ScheduledTime departure;
+  final ScheduledTime arrival;
+
+  String get signature => '$carrier$flightNumber:$from>$to@${departure.utc.toIso8601String()}';
+}
+
+/// Ordered segments for one direction.
+final class Leg {
+  Leg(List<Segment> segments) : segments = List.unmodifiable(segments) {
+    if (segments.isEmpty) throw ArgumentError('A leg needs at least one segment');
+    for (var i = 1; i < segments.length; i++) {
+      if (!segments[i].departure.utc.isAfter(segments[i - 1].arrival.utc)) {
+        throw ArgumentError('Connecting segment departs before previous arrival');
+      }
+    }
+  }
+
+  final List<Segment> segments;
+
+  int get stops => segments.length - 1;
+  String get origin => segments.first.from;
+  String get destination => segments.last.to;
+  ScheduledTime get departure => segments.first.departure;
+  ScheduledTime get arrival => segments.last.arrival;
+  Duration get duration => arrival.utc.difference(departure.utc);
+
+  String get signature => segments.map((s) => s.signature).join(',');
+}
+
+final class Itinerary {
+  Itinerary({required this.outbound, this.inbound});
+
+  final Leg outbound;
+  final Leg? inbound;
+
+  String get signature =>
+      inbound == null ? 'out:${outbound.signature}' : 'out:${outbound.signature}|in:${inbound!.signature}';
+}
+
+/// Fare terms that change what the price buys; part of comparability.
+final class FareConditions {
+  const FareConditions({
+    required this.cabin,
+    this.fareBrand,
+    this.checkedBagsIncluded,
+    this.cabinBagIncluded,
+    this.refundable,
+  });
+
+  final CabinClass cabin;
+
+  /// Seller's fare family name, e.g. `Basic`, `Value`.
+  final String? fareBrand;
+
+  /// `null` means the source did not say.
+  final int? checkedBagsIncluded;
+  final bool? cabinBagIncluded;
+  final bool? refundable;
+
+  String get signature => [
+        cabin.name,
+        fareBrand?.trim().toLowerCase() ?? '-',
+        checkedBagsIncluded?.toString() ?? '-',
+        cabinBagIncluded?.toString() ?? '-',
+        refundable?.toString() ?? '-',
+      ].join(';');
+}
+
+/// Whether the quoted total includes everything the seller will charge.
+enum PriceCompleteness {
+  /// All mandatory taxes and fees for the requested group are included.
+  complete,
+
+  /// Known to exclude some mandatory fees (e.g. payment surcharge).
+  excludesSomeFees,
+
+  /// The source does not state it.
+  unknown,
+}
+
+/// Seller-reported price for one passenger type, when the source gives it.
+final class PassengerTypeFare {
+  PassengerTypeFare({required this.label, required this.count, required this.unitPrice}) {
+    if (count < 1) throw ArgumentError.value(count, 'count');
+    if (!unitPrice.isPositive) throw ArgumentError.value(unitPrice, 'unitPrice');
+  }
+
+  /// Seller's category label as the adapter mapped it, e.g. `adult`, `teen`.
+  final String label;
+  final int count;
+  final Money unitPrice;
+}
+
+/// Price for the whole requested group, in the currency the seller quoted.
+final class FarePrice {
+  FarePrice({
+    required this.total,
+    required this.passengerCount,
+    List<PassengerTypeFare>? breakdown,
+    this.completeness = PriceCompleteness.unknown,
+  }) : breakdown = breakdown == null ? null : List.unmodifiable(breakdown) {
+    if (!total.isPositive) throw ArgumentError.value(total, 'total', 'Must be > 0');
+    if (passengerCount < 1) throw ArgumentError.value(passengerCount, 'passengerCount');
+    final parts = this.breakdown;
+    if (parts != null) {
+      if (parts.any((p) => p.unitPrice.currency != total.currency)) {
+        throw ArgumentError('Breakdown currency differs from total');
+      }
+      if (parts.fold<int>(0, (sum, p) => sum + p.count) != passengerCount) {
+        throw ArgumentError('Breakdown passenger count differs from group size');
+      }
+    }
+  }
+
+  /// Total for all passengers; the user's threshold applies to this.
+  final Money total;
+  final int passengerCount;
+
+  /// Per-type prices if the seller provides them; may not sum exactly to
+  /// [total] when booking-level fees exist.
+  final List<PassengerTypeFare>? breakdown;
+  final PriceCompleteness completeness;
+
+  /// Average per passenger for display; `exact` is false when rounded.
+  ({Money amount, bool exact}) get averagePerPassenger => total.dividedBy(passengerCount);
+}
+
+/// One normalized offer as observed from a provider at [observedAt].
+final class FareOffer {
+  FareOffer({
+    required this.providerId,
+    required this.dataKind,
+    required this.itinerary,
+    required this.price,
+    required this.conditions,
+    required this.seller,
+    required DateTime observedAt,
+  }) : observedAt = observedAt.toUtc();
+
+  final String providerId;
+
+  /// Travels with the data so demo prices can never be mistaken for live.
+  final ProviderDataKind dataKind;
+  final Itinerary itinerary;
+  final FarePrice price;
+  final FareConditions conditions;
+  final SellerLink seller;
+
+  /// When the provider returned this price (UTC).
+  final DateTime observedAt;
+
+  bool get isDemo => dataKind == ProviderDataKind.demo;
+
+  FreshnessStatus freshness({
+    required DateTime now,
+    FreshnessPolicy policy = const FreshnessPolicy(),
+  }) =>
+      policy.classify(observedAt: observedAt, now: now);
+}

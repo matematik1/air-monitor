@@ -1,0 +1,32 @@
+name: air_monitor_data
+description: >-
+  Local encrypted SQLite storage for Air Monitor (drift + SQLite3MultipleCiphers).
+  Pure Dart; platform key storage is injected by the Flutter app.
+version: 0.1.0
+publish_to: none
+
+environment:
+  sdk: ^3.14.0
+
+dependencies:
+  air_monitor_core:
+    path: ../air_monitor_core
+  # MIT, simonbinder.eu, Flutter Favorite; 0 advisories (checked 2026-12-02).
+  drift: ^2.35.4
+  # MIT, simonbinder.eu; ships SQLite via build hooks; 0 advisories.
+  sqlite3: ^3.9.2
+
+dev_dependencies:
+  # MIT, simonbinder.eu (code generation for drift tables).
+  drift_dev: ^2.35.3
+  # BSD-3-Clause, tools.dart.dev.
+  build_runner: ^2.17.1
+  test: ^1.25.0
+
+# Use SQLite3MultipleCiphers (MIT) instead of plain SQLite so the whole
+# database file is encrypted. Applies when this package is the root
+# (its own tests); the Flutter app repeats this block in its pubspec.
+hooks:
+  user_defines:
+    sqlite3:
+      source: sqlite3mc

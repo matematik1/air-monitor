@@ -1,0 +1,24 @@
+{
+  "@@locale": "en",
+  "appTitle": "Air Monitor",
+  "welcomeTagline": "Watch real airfare prices and get notified when they drop.",
+  "welcomeRealPricesOnly": "We show only actual prices from sources whose terms allow automated checks. Prices can change on the seller's site.",
+  "welcomeNoBooking": "Air Monitor never books or takes payment: results open the seller's own website.",
+  "sourcesTitle": "Price sources",
+  "sourcesNoneLive": "No real price source is connected yet. Live search and monitoring are unavailable until an allowed source is added.",
+  "sourcesLiveCount": "{count, plural, =1{1 real source connected} other{{count} real sources connected}}",
+  "@sourcesLiveCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "demoBanner": "DEMO build: synthetic data, not real prices",
+  "freshnessExplainer": "Every price shows when it was checked. A failed check never makes an old price look current.",
+  "betaLabel": "Beta",
+  "storageTitle": "Local data",
+  "storageKeyMissing": "The encryption key for local data was not found, so saved watches cannot be read. Nothing has been deleted.",
+  "storageCannotOpen": "Local data could not be opened securely. Nothing has been deleted.",
+  "storageUnavailable": "Local storage is unavailable right now. Nothing has been deleted."
+}

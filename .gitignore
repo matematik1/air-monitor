@@ -1,0 +1,30 @@
+# Secrets: real values live only in a secret store or local env.
+.env
+.env.*
+!.env.example
+.dev.vars
+.dev.vars.*
+*.keystore
+*.jks
+key.properties
+
+# Dart / Flutter
+.dart_tool/
+build/
+.packages
+pubspec_overrides.yaml
+
+# IDE
+.idea/
+.vscode/
+*.iml
+
+# Python
+__pycache__/
+
+# Cloudflare Worker
+node_modules/
+.wrangler/
+
+# Release output
+dist/

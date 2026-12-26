@@ -1,0 +1,6 @@
+analyzer:
+  exclude:
+    - lib/**/*.g.dart
+  language:
+    strict-casts: true
+    strict-raw-types: true

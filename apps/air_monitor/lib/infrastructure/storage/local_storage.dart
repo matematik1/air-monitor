@@ -1,0 +1,74 @@
+import 'dart:io';
+
+import 'package:air_monitor_core/air_monitor_core.dart';
+import 'package:air_monitor_data/air_monitor_data.dart';
+import 'package:path_provider/path_provider.dart';
+
+import 'secure_key_store.dart';
+
+/// Outcome of opening local storage at startup; the UI shows it honestly.
+sealed class LocalStorageState {
+  const LocalStorageState();
+}
+
+final class StorageReady extends LocalStorageState {
+  const StorageReady({required this.database, required this.activeProfile});
+
+  final AppDatabase database;
+  final StoredProfile activeProfile;
+}
+
+enum StorageProblem {
+  /// Database exists but its key is gone; data cannot be decrypted.
+  keyMissing,
+
+  /// Encryption library missing or the file cannot be decrypted.
+  cannotOpen,
+
+  /// Secure storage or file system failed.
+  unavailable,
+}
+
+final class StorageUnavailable extends LocalStorageState {
+  const StorageUnavailable(this.problem);
+
+  final StorageProblem problem;
+}
+
+const String databaseFileName = 'air_monitor.db';
+
+/// Opens the encrypted database and ensures a guest profile exists.
+/// Never deletes or recreates data on failure.
+Future<LocalStorageState> openLocalStorage({
+  required String locale,
+  DatabaseKeyStore? keyStore,
+  Directory? directory,
+}) async {
+  AppDatabase? database;
+  try {
+    final dir = directory ?? await getApplicationSupportDirectory();
+    await dir.create(recursive: true);
+    final file = File('${dir.path}${Platform.pathSeparator}$databaseFileName');
+    final key = await obtainDatabaseKey(
+      keyStore ?? SecureDatabaseKeyStore(),
+      databaseExists: await file.exists(),
+    );
+    database = await openEncryptedDatabase(file, key);
+    final uk = locale == 'uk';
+    final profile = await ProfileRepository(database).ensureGuest(
+      locale: uk ? 'uk' : 'en',
+      displayCurrency: uk ? DisplayCurrency.uah : DisplayCurrency.eur,
+      market: MarketCode('UA'),
+    );
+    return StorageReady(database: database, activeProfile: profile);
+  } on DatabaseKeyMissing {
+    return const StorageUnavailable(StorageProblem.keyMissing);
+  } on DatabaseOpenFailure {
+    await database?.close();
+    return const StorageUnavailable(StorageProblem.cannotOpen);
+  } on Object {
+    // Details deliberately not surfaced (may contain paths); see logs later.
+    await database?.close();
+    return const StorageUnavailable(StorageProblem.unavailable);
+  }
+}
