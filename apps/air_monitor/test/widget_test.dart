@@ -4,6 +4,7 @@ import 'dart:io';
 import 'package:air_monitor/app/app.dart';
 import 'package:air_monitor/app/provider_setup.dart';
 import 'package:air_monitor/infrastructure/account/loopback_receiver.dart';
+import 'package:air_monitor/infrastructure/live/browser_page_loader.dart';
 import 'package:air_monitor/infrastructure/storage/data_export.dart';
 import 'package:air_monitor/infrastructure/storage/local_storage.dart';
 import 'package:air_monitor/l10n/app_localizations.dart';
@@ -12,6 +13,7 @@ import 'package:air_monitor/ui/links.dart';
 import 'package:air_monitor/ui/money_input.dart';
 import 'package:air_monitor_core/air_monitor_core.dart';
 import 'package:air_monitor_data/air_monitor_data.dart';
+import 'package:air_monitor_services/air_monitor_services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:intl/date_symbol_data_local.dart';
 import 'package:material_ui/material_ui.dart';
@@ -185,9 +187,116 @@ void main() {
     expect(find.text('2\u00A0794\u00A0₴'), findsOneWidget);
     expect(find.text('Два окремі квитки'), findsOneWidget);
     expect(find.text('Знайдено 5 годин тому'), findsWidgets);
-    expect(find.text('Лондон → Краків'), findsOneWidget);
-    expect(find.textContaining('YY'), findsNothing);
+    expect(find.textContaining('Wizz Air, Ryanair'), findsOneWidget);
     await tester.close(app);
+  });
+
+  Future<void> searchBarcelona(WidgetTester tester, {bool flexible = false}) async {
+    await tester.choosePlace('from', 'Краків', 'KRK');
+    await tester.choosePlace('to', 'Барселона', 'BCN');
+    await tester.tap(find.byKey(const Key('depart')));
+    await tester.settle();
+    await tester.tap(find.text('OK'));
+    await tester.settle();
+    if (flexible) {
+      await tester.tap(find.text('±2'));
+      await tester.settle();
+    }
+    await tester.ensureVisible(find.byKey(const Key('search')));
+    await tester.tap(find.byKey(const Key('search')));
+    await tester.settle();
+  }
+
+  testWidgets('the live price comes first and hides what others found for that day', (tester) async {
+    final live = FakeLive();
+    final app = (await tester.runAsync(() => createTestApp(prices: true, live: live)))!;
+    await tester.showApp(app);
+    await searchBarcelona(tester);
+    expect(live.asked, ['2027-01-24']);
+    expect(find.text('Ціна зараз на Google Flights'), findsOneWidget);
+    expect(find.text('1\u00A0990\u00A0₴'), findsOneWidget);
+    expect(find.text('Wizz Air · W6 2003'), findsOneWidget);
+    expect(find.text('1\u00A0864\u00A0₴'), findsNothing);
+    expect(find.text('Знайдено раніше на Aviasales'), findsNothing);
+    await tester.close(app);
+  });
+
+  testWidgets('an earlier price of another day can be checked now', (tester) async {
+    final live = FakeLive();
+    final app = (await tester.runAsync(() => createTestApp(prices: true, live: live)))!;
+    await tester.showApp(app, size: const Size(1200, 2600));
+    await searchBarcelona(tester, flexible: true);
+    expect(find.text('930\u00A0₴'), findsOneWidget);
+    await tester.tap(find.text('Перевірити зараз').first);
+    await tester.settle();
+    expect(live.asked.last, '2027-01-25');
+    expect(find.textContaining('Цього рейсу зараз немає. Найдешевший: 1\u00A0990\u00A0₴, Wizz Air'), findsOneWidget);
+    await tester.close(app);
+  });
+
+  testWidgets('only the user answers the cookie question of Google', (tester) async {
+    final live = FakeLive()..problem = LiveProblem.consentNeeded;
+    final app = (await tester.runAsync(() => createTestApp(prices: true, live: live)))!;
+    await tester.showApp(app);
+    await searchBarcelona(tester);
+    expect(find.text('Відповісти'), findsOneWidget);
+    // Prices found earlier stay available.
+    expect(find.text('1\u00A0864\u00A0₴'), findsOneWidget);
+    await tester.close(app);
+  });
+
+  testWidgets('a watch stores the live price', (tester) async {
+    final app = (await tester.runAsync(() => createTestApp(live: FakeLive())))!;
+    await tester.runAsync(
+      () => app.services.watches.create(
+        profileId: app.controller.profile.id,
+        criteria: sampleCriteria(),
+        rule: AlertRule(urgentMaxTotal: Money.parse('2000', Currency.uah)),
+        today: app.services.today,
+      ),
+    );
+    await tester.showApp(app);
+    await tester.tap(find.text('Відстеження'));
+    await tester.settle();
+    await tester.tap(find.text('Краків → Барселона'));
+    await tester.settle();
+    await tester.tap(find.byKey(const Key('check-now')));
+    await tester.settle();
+    expect(find.text('Готово: це поточна ціна'), findsOneWidget);
+    expect(find.text('1\u00A0990\u00A0₴'), findsWidgets);
+    expect(app.channel.sent, hasLength(1));
+    await tester.close(app);
+  });
+
+  test('the built-in browser stays on the pages Google leaves open', () {
+    for (final ok in [
+      'https://www.google.com/travel/flights?tfs=x',
+      'https://consent.google.com/ml?continue=x',
+      'about:blank',
+    ]) {
+      expect(BrowserRules.isAllowed(ok), isTrue, reason: ok);
+    }
+    for (final bad in [
+      'https://www.google.com/travel/flights/search?tfs=x',
+      'https://www.google.com/travel/flights/booking',
+      'https://www.google.com/search?q=x',
+      'http://www.google.com/travel/flights',
+      'https://www.google.com.evil.example/travel/flights',
+      'https://user@www.google.com/travel/flights',
+      'file:///C:/x',
+    ]) {
+      expect(BrowserRules.isAllowed(bad), isFalse, reason: bad);
+    }
+  });
+
+  test('page data is read the same way on both systems', () {
+    const inner = '{"url":"https://www.google.com/travel/flights?tfs=x","data":"[null,null]"}';
+    for (final value in [inner, jsonEncode(inner)]) {
+      expect(BrowserPageLoader.decode(value)?.data, '[null,null]');
+    }
+    expect(BrowserPageLoader.decode('""'), isNull);
+    expect(BrowserPageLoader.decode('null'), isNull);
+    expect(BrowserPageLoader.decode('{"url":"about:blank","data":null}'), isNull);
   });
 
   test('sign-in receiver takes one code from the callback path only', () async {

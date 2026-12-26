@@ -8,6 +8,7 @@ import '../../app/app_scope.dart';
 import '../../ui/format.dart';
 import '../../ui/links.dart';
 import '../../ui/widgets.dart';
+import '../live/live_views.dart';
 import 'fare_card.dart';
 
 enum _Sort { price, date }
@@ -30,6 +31,9 @@ class _ResultsViewState extends State<ResultsView> {
   Duration? _throttled;
   _Sort _sort = _Sort.price;
   bool _directOnly = false;
+
+  /// Dates that have a live answer; cached prices for them are history.
+  DateCombination? _confirmed;
 
   @override
   void initState() {
@@ -94,7 +98,9 @@ class _ResultsViewState extends State<ResultsView> {
 
     final cabinUnsupported = progress.total == 0 && context.services.registry.providers.isNotEmpty;
     final error = progress.errors.values.firstOrNull;
-    final fares = progress.fares
+    final hasLive = context.services.live != null;
+    final cached = progress.fares.where((f) => f.offer.isSplitTicket || f.query.dates != _confirmed).toList();
+    final fares = cached
         .where(
           (f) =>
               !_directOnly || (f.offer.itinerary.outbound.stops == 0 && (f.offer.itinerary.inbound?.stops ?? 0) == 0),
@@ -107,6 +113,9 @@ class _ResultsViewState extends State<ResultsView> {
         ),
       );
     }
+    final now = context.services.clock();
+    final older = fares.where((f) => FareCard.isOld(f.offer, now)).toList();
+    final fresh = fares.where((f) => !FareCard.isOld(f.offer, now)).toList();
     final done = progress.isDone;
 
     return Column(
@@ -122,6 +131,24 @@ class _ResultsViewState extends State<ResultsView> {
           style: context.text.bodyMedium?.copyWith(color: context.colors.onSurfaceVariant),
         ),
         const SizedBox(height: 14),
+        if (hasLive) ...[
+          LiveSection(
+            criteria: widget.criteria,
+            rates: _rates,
+            directOnly: _directOnly,
+            onWatch: () => widget.onWatch(widget.criteria),
+            onAnswer: (dates) {
+              if (mounted) setState(() => _confirmed = dates);
+            },
+          ),
+          if (!done || cached.isNotEmpty) ...[
+            Semantics(
+              header: true,
+              child: Text(l10n.foundEarlier, style: context.text.titleMedium?.copyWith(fontWeight: FontWeight.w700)),
+            ),
+            const SizedBox(height: 10),
+          ],
+        ],
         if (!done) ...[
           LinearProgressIndicator(value: progress.total == 0 ? null : progress.completed / progress.total),
           const SizedBox(height: 6),
@@ -136,7 +163,7 @@ class _ResultsViewState extends State<ResultsView> {
             tone: NoticeTone.warning,
             action: TextButton(onPressed: _start, child: Text(l10n.retry)),
           ),
-        if (progress.fares.isNotEmpty) ...[
+        if (cached.isNotEmpty) ...[
           Wrap(
             spacing: 8,
             runSpacing: 8,
@@ -162,12 +189,23 @@ class _ResultsViewState extends State<ResultsView> {
             ],
           ),
           const SizedBox(height: 12),
-          for (final fare in fares.take(60)) ...[
+          Text(l10n.priceDisclaimer, style: context.text.bodyMedium?.copyWith(color: context.colors.onSurfaceVariant)),
+          const SizedBox(height: 12),
+          for (final fare in fresh.take(60)) ...[
             FareCard(fare: fare, rates: _rates, onWatch: () => widget.onWatch(widget.criteria)),
             const SizedBox(height: 12),
           ],
-          Text(l10n.priceDisclaimer, style: context.text.bodySmall?.copyWith(color: context.colors.onSurfaceVariant)),
-        ] else if (done)
+          // An old low price must not outrank a fresh one.
+          if (older.isNotEmpty) ...[
+            const SizedBox(height: 4),
+            Text(l10n.olderPrices, style: context.text.titleSmall?.copyWith(color: context.colors.tertiary)),
+            const SizedBox(height: 10),
+            for (final fare in older.take(60)) ...[
+              FareCard(fare: fare, rates: _rates, onWatch: () => widget.onWatch(widget.criteria)),
+              const SizedBox(height: 12),
+            ],
+          ],
+        ] else if (done && _confirmed == null)
           EmptyState(
             icon: Icons.travel_explore,
             title: l10n.noResultsTitle,

@@ -7,6 +7,7 @@ import '../../app/app_scope.dart';
 import '../../ui/format.dart';
 import '../../ui/links.dart';
 import '../../ui/widgets.dart';
+import '../live/live_views.dart';
 import 'manual_price_dialog.dart';
 import 'price_chart.dart';
 import 'rule_editor.dart';
@@ -24,32 +25,38 @@ class WatchDetailScreen extends StatefulWidget {
 
 class _WatchDetailScreenState extends State<WatchDetailScreen> {
   bool _checking = false;
+  LiveProblem? _liveProblem;
 
   @override
   void initState() {
     super.initState();
     if (widget.checkOnOpen) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted && context.services.registry.providers.isNotEmpty) _check(silent: true);
+        final services = mounted ? context.services : null;
+        if (services != null && (services.live != null || services.registry.providers.isNotEmpty)) _check(silent: true);
       });
     }
   }
 
   void _say(String text) => ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(text)));
 
-  Future<void> _check({bool silent = false}) async {
+  Future<void> _check({bool silent = false, bool retry = false}) async {
     if (_checking) return;
     final l10n = context.l10n;
     setState(() => _checking = true);
-    final (result, refusal) = await AppScope.read(context).checkNow(widget.watchId);
+    final (result, refusal) = await AppScope.read(context).checkNow(widget.watchId, retry: retry);
     if (!mounted) return;
-    setState(() => _checking = false);
+    setState(() {
+      _checking = false;
+      if (result != null) _liveProblem = result.liveProblem == LiveProblem.off ? null : result.liveProblem;
+    });
     if (silent) return;
     _say(switch ((result, refusal)) {
       (_, CheckRefusal.tooSoon) => l10n.checkTooSoon,
       (_, CheckRefusal.noProvider) => l10n.errorSourceOff,
       (WatchCheckResult(:final error?), _) => Formats(l10n).providerError(error),
       (WatchCheckResult(recorded: 0), _) => l10n.checkNoData,
+      (WatchCheckResult(isLive: true), _) => l10n.checkDoneLive,
       _ => l10n.checkDone,
     });
   }
@@ -179,6 +186,14 @@ class _WatchDetailScreenState extends State<WatchDetailScreen> {
                         ],
                       ),
                       const SizedBox(height: 16),
+                      if (_liveProblem case final problem?) ...[
+                        LiveProblemNotice(
+                          problem: problem,
+                          criteria: watch.criteria,
+                          onRetry: () => _check(retry: true),
+                        ),
+                        const SizedBox(height: 16),
+                      ],
                       if (watch.lastErrorCode case final code?) ...[
                         Notice(
                           formats.providerError(
@@ -296,8 +311,9 @@ class _HistoryRow extends StatelessWidget {
       if (o.nature == PriceNature.userReported)
         o.sellerName
       else ...[
-        o.carriers.map(formats.airline).toSet().join(', '),
-        formats.stops(stops),
+        o.carriers.map(AirlineDirectory.nameOf).toSet().join(', '),
+        // The way back of a live round trip is not chosen yet.
+        if (o.inboundStops == null || o.nature != PriceNature.liveQuote) formats.stops(stops),
       ],
     ].join(' · ');
     return ListTile(

@@ -1,4 +1,4 @@
-import { callsPerSearch, searchMonth } from "./aviasales";
+import { searchMonth } from "./aviasales";
 import { clientHash } from "./client-id";
 import {
   DAY_MS,
@@ -112,7 +112,7 @@ async function fetchFares(
 ): Promise<CachedFares> {
   const now = deps.now();
   const cap = upstreamDailyCap(env);
-  if (!(await reserveUpstreamCalls(env.DB, callsPerSearch(query), cap, now))) {
+  if (!(await reserveUpstreamCalls(env.DB, 1, cap, now))) {
     throw new ApiError("quota_exhausted", secondsUntilNext(DAY_MS, now));
   }
   const fares = await searchMonth(query, token, deps);

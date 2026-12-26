@@ -53,7 +53,8 @@ Future<LocalStorageState> openLocalStorage({
     database = await openEncryptedDatabase(file, key);
     final profiles = ProfileRepository(database);
     final chosen = await DeviceStateRepository(database).read(DeviceStateRepository.activeProfile);
-    final uk = locale == 'uk';
+    // Many Ukrainians run Windows or Android in Russian.
+    final uk = locale == 'uk' || locale == 'ru';
     final profile =
         (chosen == null ? null : await profiles.find(chosen)) ??
         await profiles.ensureGuest(

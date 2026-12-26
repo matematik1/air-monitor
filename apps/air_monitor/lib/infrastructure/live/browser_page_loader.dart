@@ -1,0 +1,161 @@
+import 'dart:async';
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:air_monitor_core/air_monitor_core.dart';
+import 'package:air_monitor_services/air_monitor_services.dart';
+import 'package:path_provider/path_provider.dart';
+import 'package:webview_flutter/webview_flutter.dart';
+import 'package:webview_win_floating/webview_win_floating.dart';
+
+/// Which pages the built-in browser may open.
+abstract final class BrowserRules {
+  static const String consentHost = 'consent.google.com';
+
+  static bool isAllowed(String url) {
+    if (url == 'about:blank') return true;
+    final uri = Uri.tryParse(url);
+    if (uri == null || uri.scheme != 'https' || uri.userInfo.isNotEmpty || uri.port != 443) return false;
+    if (uri.host == consentHost) return true;
+    // The other pages below /travel/flights/ are closed to programs by
+    // Google's robots.txt; "unsupported" and "sorry" are its refusals.
+    return uri.host == GoogleFlightsLink.host &&
+        (uri.path == GoogleFlightsLink.path ||
+            uri.path == '${GoogleFlightsLink.path}/unsupported' ||
+            uri.path.startsWith('/sorry'));
+  }
+
+  static bool isResultPage(String? url) {
+    final uri = Uri.tryParse(url ?? '');
+    return uri != null && uri.host == GoogleFlightsLink.host && uri.path == GoogleFlightsLink.path;
+  }
+}
+
+/// A browser view of the device under its own name and with its own cookies,
+/// separate from the user's browser.
+Future<WebViewController> createBrowser({NavigationDelegate? delegate}) async {
+  final PlatformWebViewControllerCreationParams params;
+  if (Platform.isWindows) {
+    final support = await getApplicationSupportDirectory();
+    params = WindowsWebViewControllerCreationParams(
+      userDataFolder: '${support.path}${Platform.pathSeparator}browser',
+    );
+  } else {
+    params = const PlatformWebViewControllerCreationParams();
+  }
+  final controller = WebViewController.fromPlatformCreationParams(params);
+  await controller.setJavaScriptMode(JavaScriptMode.unrestricted);
+  if (delegate != null) await controller.setNavigationDelegate(delegate);
+  return controller;
+}
+
+/// Loads result pages out of sight and hands over the data they carry.
+final class BrowserPageLoader implements PageLoader {
+  BrowserPageLoader({this.timeout = const Duration(seconds: 30)});
+
+  final Duration timeout;
+  Future<WebViewController>? _browser;
+  bool _finished = false;
+  bool _failed = false;
+
+  /// How long to look for the data after the page has finished loading.
+  static const Duration _grace = Duration(seconds: 6);
+  static const Duration _poll = Duration(milliseconds: 300);
+
+  /// Marks the document that is about to be replaced, so its prices cannot
+  /// be taken for the answer to the next question.
+  static const String _markOld = 'window.airMonitorOld = true;';
+
+  static const String _read = '''
+(function () {
+  if (window.airMonitorOld) return '';
+  var data = null;
+  for (var i = 0; i < document.scripts.length; i++) {
+    var text = document.scripts[i].textContent;
+    if (text.indexOf("key: 'ds:1'") < 0) continue;
+    var start = text.indexOf('data:'), end = text.lastIndexOf(', sideChannel');
+    if (start < 0 || end < start) continue;
+    try {
+      var all = JSON.parse(text.slice(start + 5, end));
+      data = JSON.stringify([all[2], all[3]]);
+    } catch (e) {}
+  }
+  return JSON.stringify({ url: location.href, data: data });
+})()''';
+
+  Future<WebViewController> _create() => createBrowser(
+    delegate: NavigationDelegate(
+      onNavigationRequest: (request) => !request.isMainFrame || BrowserRules.isAllowed(request.url)
+          ? NavigationDecision.navigate
+          : NavigationDecision.prevent,
+      onPageFinished: (url) => _finished = url != 'about:blank',
+      onWebResourceError: (error) {
+        if (error.isForMainFrame ?? false) _failed = true;
+      },
+    ),
+  );
+
+  @override
+  Future<LoadedPage> load(Uri page) async {
+    if (!BrowserRules.isAllowed(page.toString())) throw ArgumentError.value(page, 'page');
+    final browser = await (_browser ??= _create());
+    await _quietly(browser.runJavaScript(_markOld));
+    _finished = false;
+    _failed = false;
+    try {
+      await browser.loadRequest(page);
+      final clock = Stopwatch()..start();
+      Duration? finishedAt;
+      while (clock.elapsed < timeout) {
+        await Future<void>.delayed(_poll);
+        if (_failed) throw const SocketException('Page did not load');
+        if (_finished) finishedAt ??= clock.elapsed;
+        final seen = await _look(browser);
+        if (seen == null) continue;
+        if (seen.data != null || !BrowserRules.isResultPage(seen.url.toString())) return seen;
+        if (finishedAt != null && clock.elapsed - finishedAt > _grace) return seen;
+      }
+      throw TimeoutException('Page did not finish');
+    } finally {
+      // Nothing keeps running on the page between checks.
+      await _quietly(browser.runJavaScript(_markOld));
+      await _quietly(browser.loadRequest(Uri.parse('about:blank')));
+    }
+  }
+
+  Future<LoadedPage?> _look(WebViewController browser) async {
+    Object? value;
+    try {
+      value = await browser.runJavaScriptReturningResult(_read);
+    } on Exception {
+      return null; // between two documents
+    }
+    return decode(value);
+  }
+
+  /// Android returns a JSON-encoded string, Windows the string itself.
+  static LoadedPage? decode(Object? value) {
+    var current = value;
+    for (var i = 0; i < 2 && current is String; i++) {
+      if (current.isEmpty) return null;
+      try {
+        current = jsonDecode(current);
+      } on FormatException {
+        return null;
+      }
+    }
+    if (current is! Map) return null;
+    final url = Uri.tryParse('${current['url']}');
+    final data = current['data'];
+    if (url == null || url.scheme != 'https') return null;
+    return LoadedPage(url, data is String ? data : null);
+  }
+
+  static Future<void> _quietly(Future<void> action) async {
+    try {
+      await action;
+    } on Exception {
+      // The next load reports the problem.
+    }
+  }
+}

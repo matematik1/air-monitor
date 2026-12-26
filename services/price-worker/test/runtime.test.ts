@@ -37,7 +37,7 @@ it("serves live and then cached fares", async () => {
   expect(await live.json()).toMatchObject({ cached: false, fares: [{ price: "59.50" }] });
   expect(await (await fares("KRK")).json()).toMatchObject({ cached: true });
 
-  expect(requests).toHaveLength(2);
+  expect(requests).toHaveLength(1);
   for (const request of requests) {
     expect(new URL(request.url).host).toBe("api.travelpayouts.com");
     expect(request.headers.get("X-Access-Token")).toBe(TOKEN);

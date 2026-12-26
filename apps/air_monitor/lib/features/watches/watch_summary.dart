@@ -33,14 +33,28 @@ final class WatchSummary {
       if (o.total.currency != currency) continue;
       final day = TravelDate.fromDateTime(o.observedAt.toLocal());
       final known = byDay[day];
-      if (known == null || o.total < known.total) byDay[day] = o;
-      if (lowest == null || o.total < lowest.total) lowest = o;
+      if (known == null || _represents(o, known)) byDay[day] = o;
+      if (lowest == null || _isLower(o, lowest)) lowest = o;
     }
     final days = byDay.keys.toList()..sort();
     return WatchSummary._(byDay[days.last], lowest, [
       for (final d in days) PricePoint(DateTime(d.year, d.month, d.day), byDay[d]!.total),
     ]);
   }
+
+  /// Whether [o], which is not newer than [known], describes the day better.
+  /// A confirmed price beats one that others found; of confirmed prices the
+  /// latest check counts, of the found ones the cheapest.
+  static bool _represents(StoredObservation o, StoredObservation known) {
+    if (_confirmed(o) != _confirmed(known)) return _confirmed(o);
+    final sameCheck = known.observedAt.difference(o.observedAt) < const Duration(minutes: 10);
+    return (sameCheck || !_confirmed(o)) && o.total < known.total;
+  }
+
+  static bool _isLower(StoredObservation o, StoredObservation known) =>
+      _confirmed(o) != _confirmed(known) ? _confirmed(o) : o.total < known.total;
+
+  static bool _confirmed(StoredObservation o) => o.nature != PriceNature.cachedObservation;
 
   static Set<DateCombination> ownDates(SearchCriteria criteria) =>
       criteria.dateCombinations(today: TravelDate(2000, 1, 1)).toSet();

@@ -14,6 +14,7 @@ final class AppServices {
     required this.airports,
     ProviderRegistry? registry,
     ExchangeRateService? rates,
+    LivePrices? Function(AppServices services)? live,
     DateTime Function()? clock,
   }) : clock = clock ?? DateTime.now {
     final now = this.clock;
@@ -33,6 +34,7 @@ final class AppServices {
           clock: now,
         );
     search = SearchService(this.registry, clock: now);
+    this.live = live?.call(this);
     monitor = MonitorEngine(
       watches: watches,
       observations: observations,
@@ -40,6 +42,7 @@ final class AppServices {
       preferences: preferences,
       search: search,
       rates: this.rates,
+      live: this.live,
       clock: now,
     );
     throttle = RequestThrottle(clock: now);
@@ -57,6 +60,9 @@ final class AppServices {
   late final ExchangeRateService rates;
   late final ProviderRegistry registry;
   late final SearchService search;
+
+  /// Prices right now; `null` where no browser view can run.
+  late final LivePrices? live;
   late final MonitorEngine monitor;
   late final RequestThrottle throttle;
 

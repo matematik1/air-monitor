@@ -202,8 +202,8 @@ final class AppController extends ChangeNotifier {
     return results;
   }
 
-  Future<(WatchCheckResult?, CheckRefusal?)> checkNow(String watchId) async {
-    final result = await services.monitor.checkNow(profileId: _profile.id, watchId: watchId);
+  Future<(WatchCheckResult?, CheckRefusal?)> checkNow(String watchId, {bool retry = false}) async {
+    final result = await services.monitor.checkNow(profileId: _profile.id, watchId: watchId, retry: retry);
     await dispatcher.flush();
     return result;
   }

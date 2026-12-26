@@ -99,6 +99,8 @@ final class DeviceStateRepository {
   static const checkHour = 'check_hour';
   static const minimizeToTray = 'minimize_to_tray';
   static const welcomeSeen = 'welcome_seen';
+  static const livePrices = 'live_prices';
+  static const livePausedUntil = 'live_paused_until';
 
   final AppDatabase _db;
 

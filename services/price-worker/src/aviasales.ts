@@ -1,27 +1,21 @@
 import { type Deps, MARKET, MAX_MONTH_FARES, MAX_UPSTREAM_BODY_BYTES } from "./config";
-import { type Fare, mergeDays, parseDays, parseTickets } from "./fares";
+import { type Fare, parseTickets } from "./fares";
 import { ApiError } from "./http";
 import type { FareQuery } from "./validation";
 
 const DEFAULT_RETRY_AFTER_SECONDS = 60;
 const MAX_RETRY_AFTER_SECONDS = 3600;
 
-export const callsPerSearch = (query: FareQuery): number => (query.returnMonth === null ? 2 : 1);
-
 /**
- * All known fares of the requested month(s). One-way searches combine two
- * methods: prices_for_dates knows the flight, month-matrix knows more dates.
+ * All tickets of the requested month(s) that travellers really found.
+ *
+ * Do not add `month-matrix` or the calendar methods here: they fill the days
+ * nobody searched for with estimates that look like prices (no agency, zero
+ * duration, found exactly at midnight).
  */
 export async function searchMonth(query: FareQuery, token: string, deps: Deps): Promise<Fare[]> {
-  const tickets = fetchItems("/aviasales/v3/prices_for_dates", ticketParams(query), query, token, deps);
-  if (query.returnMonth !== null) return parseTickets(await tickets, query, deps.now());
-  const [items, days] = await Promise.all([
-    tickets,
-    // Only adds dates, so its failure must not lose the tickets.
-    fetchItems("/v2/prices/month-matrix", matrixParams(query), query, token, deps).catch(() => []),
-  ]);
-  const now = deps.now();
-  return mergeDays(parseTickets(items, query, now), parseDays(days, query, now));
+  const items = await fetchItems("/aviasales/v3/prices_for_dates", ticketParams(query), query, token, deps);
+  return parseTickets(items, query, deps.now());
 }
 
 function ticketParams(query: FareQuery): URLSearchParams {
@@ -39,19 +33,6 @@ function ticketParams(query: FareQuery): URLSearchParams {
   params.set("limit", String(MAX_MONTH_FARES));
   params.set("page", "1");
   return params;
-}
-
-function matrixParams(query: FareQuery): URLSearchParams {
-  return new URLSearchParams({
-    origin: query.origin,
-    destination: query.destination,
-    month: `${query.departMonth}-01`,
-    one_way: "true",
-    currency: query.currency,
-    market: MARKET,
-    limit: "31",
-    show_to_affiliates: "false",
-  });
 }
 
 async function fetchItems(

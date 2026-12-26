@@ -16,22 +16,7 @@ FoundFare manualFare({
   required DateTime now,
 }) {
   final criteria = watch.criteria;
-  Leg leg(String from, String to, TravelDate day) {
-    // Only the date is known; noon is a neutral placeholder never shown.
-    final at = DateTime.utc(day.year, day.month, day.day, 12);
-    return Leg.summary(
-      Segment(
-        carrier: 'YY', // IATA pseudo-code for "any airline"
-        flightNumber: null,
-        from: from,
-        to: to,
-        departure: ScheduledTime(utc: at, utcOffsetMinutes: 0),
-        arrival: ScheduledTime(utc: at.add(const Duration(minutes: 1)), utcOffsetMinutes: 0),
-      ),
-      stops: 0,
-      durationKnown: false,
-    );
-  }
+  Leg leg(String from, String to, TravelDate day) => Leg.unspecified(from: from, to: to, day: day);
 
   final back = dates.inbound;
   return FoundFare(

@@ -46,24 +46,6 @@ export function linkFoundAt(at: string, searchDate = at.slice(0, 10)): string {
   return `/search/KRK1002LON1?t=FR&search_date=${d}${m}${y}&expected_price_uuid=${id}&expected_price=59`;
 }
 
-/** One day of month-matrix. */
-export function day(overrides: Json = {}): Json {
-  return {
-    depart_date: "2027-02-10",
-    return_date: "",
-    origin: "KRK",
-    destination: "LON",
-    gate: "Kiwi.com",
-    found_at: "2026-12-24T03:00:00Z",
-    trip_class: 0,
-    value: 45,
-    number_of_changes: 1,
-    duration: 400,
-    actual: true,
-    ...overrides,
-  };
-}
-
 export function ok(data: unknown, extra: Json = {}): Response {
   return Response.json({ success: true, data, ...extra });
 }
@@ -80,7 +62,6 @@ export class Scenario {
   readonly calls: UpstreamCall[] = [];
   now = START;
   prices: Responder = () => ok([ticket()]);
-  matrix: Responder = () => ok([]);
   env: Env;
   private readonly worker;
 
@@ -95,9 +76,7 @@ export class Scenario {
       fetch: async (url, init) => {
         const call = { url: new URL(url), init };
         this.calls.push(call);
-        return call.url.pathname.endsWith("/prices_for_dates")
-          ? await this.prices(call)
-          : await this.matrix(call);
+        return await this.prices(call);
       },
       ...overrides,
     });

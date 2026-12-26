@@ -53,20 +53,6 @@ Map<String, Object?> fare([Map<String, Object?> changes = const {}]) => {
   ...changes,
 };
 
-/// The cheapest price of a day, without a named flight.
-Map<String, Object?> dayFare([Map<String, Object?> changes = const {}]) => fare({
-  'originAirport': null,
-  'destinationAirport': null,
-  'price': '19.00',
-  'airline': null,
-  'flightNumber': null,
-  'departureAt': null,
-  'durationToMinutes': null,
-  'seller': 'Kiwi.com',
-  'path': null,
-  ...changes,
-});
-
 (AviasalesProvider, List<Uri>) provider(Object body, {int status = 200, Map<String, String> headers = const {}}) {
   final seen = <Uri>[];
   final client = MockClient((request) async {
@@ -116,7 +102,6 @@ void main() {
     expect(offer.freshness(now: now), FreshnessStatus.recent, reason: 'cached prices are never "current"');
     expect(offer.seller.uri.toString(), 'https://www.aviasales.com/search/KRK1002LON1?t=W6');
     expect(offer.seller.sellerName, 'Wizz Air');
-    expect(offer.itinerary.outbound.timeKnown, isTrue);
   });
 
   test('unknown age is stated instead of guessed', () async {
@@ -158,19 +143,23 @@ void main() {
     expect((outcome as SearchFailure).error.code, ProviderErrorCode.responseRejected);
   });
 
-  test('a day price is shown for a city, never for one of its airports', () async {
-    final (p, _) = provider(ok([dayFare()]));
-    expect((await batch(p, criteria())).offers, isEmpty, reason: 'Luton is one of six');
-    final offer = (await batch(p, criteria(destination: PlaceCode.city('LON')))).offers.single;
-    final leg = offer.itinerary.outbound;
-    expect(offer.price.total, Money.parse('19.00', Currency.uah));
-    expect(leg.timeKnown, isFalse);
-    expect(leg.destination, 'LON');
-    expect(leg.segments.single.carrier, AviasalesProvider.unknownCarrier);
-    expect(TravelDate.fromDateTime(leg.departure.airportLocal), TravelDate(2027, 2, 10));
-    expect(offer.seller.uri.path, '/search/KRK1002LON1');
-    // The only airport of its city.
-    expect((await batch(p, criteria(destination: PlaceCode.airport('BCN')))).offers, hasLength(1));
+  test('an estimate without a flight or a seller is never shown as a price', () async {
+    final (p, _) = provider(
+      ok([
+        fare({'airline': null}),
+        fare({'seller': null}),
+        fare({'departureAt': null}),
+      ]),
+    );
+    final result = await batch(p, criteria());
+    expect(result.offers, isEmpty);
+    expect(result.rejectedOfferCount, 3);
+  });
+
+  test('a city search accepts every airport of the city', () async {
+    final (p, _) = provider(ok([fare(), fare({'destinationAirport': 'STN'})]));
+    final offers = (await batch(p, criteria(destination: PlaceCode.city('LON')))).offers;
+    expect(offers.map((o) => o.itinerary.outbound.destination), {'LTN', 'STN'});
   });
 
   test('round trip offers the pair and two separate tickets', () async {

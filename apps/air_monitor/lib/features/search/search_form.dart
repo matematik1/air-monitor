@@ -320,6 +320,7 @@ class _Field extends StatelessWidget {
     return Semantics(
       button: true,
       label: '$label: ${value ?? placeholder}',
+      onTap: onTap,
       excludeSemantics: true,
       child: Material(
         color: c.surfaceContainer,

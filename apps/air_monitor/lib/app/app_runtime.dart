@@ -5,6 +5,7 @@ import 'package:air_monitor_data/air_monitor_data.dart';
 
 import '../infrastructure/account/account_service.dart';
 import '../infrastructure/account/telegram_service.dart';
+import '../infrastructure/live/live_setup.dart';
 import '../infrastructure/notifications/alert_dispatcher.dart';
 import '../infrastructure/notifications/local_notifier.dart';
 import '../infrastructure/storage/local_storage.dart';
@@ -18,7 +19,12 @@ sealed class AppRuntime {
   static Future<AppRuntime> start({bool background = false, void Function(String watchId)? onOpenWatch}) async {
     final storage = await openLocalStorage(locale: PlatformDispatcher.instance.locale.languageCode);
     if (storage is! StorageReady) return RuntimeBlocked((storage as StorageUnavailable).problem);
-    final services = AppServices(database: storage.database, airports: await AppServices.loadAirports());
+    var language = storage.activeProfile.locale;
+    final services = AppServices(
+      database: storage.database,
+      airports: await AppServices.loadAirports(),
+      live: background ? null : (services) => createLivePrices(services, language: () => language),
+    );
     final notifier = await LocalNotifier.start(onOpen: onOpenWatch);
     final account = await AccountService.start();
     final telegram = account == null ? null : TelegramService(account.client);
@@ -33,6 +39,7 @@ sealed class AppRuntime {
       notifier: notifier,
       telegram: telegram,
     );
+    controller.addListener(() => language = controller.profile.locale);
     if (!background) controller.listenToAccount();
     return RuntimeReady(controller);
   }

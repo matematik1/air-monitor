@@ -2,10 +2,18 @@ import 'package:air_monitor_core/air_monitor_core.dart';
 import 'package:air_monitor_data/air_monitor_data.dart';
 
 import 'exchange_rate_service.dart';
+import 'live_prices.dart';
 import 'search_service.dart';
 
 final class WatchCheckResult {
-  const WatchCheckResult({required this.watchId, required this.recorded, required this.alert, required this.error});
+  const WatchCheckResult({
+    required this.watchId,
+    required this.recorded,
+    required this.alert,
+    required this.error,
+    this.liveProblem,
+    this.isLive = false,
+  });
 
   final String watchId;
   final int recorded;
@@ -13,6 +21,13 @@ final class WatchCheckResult {
 
   /// `null` when at least one answer came back.
   final ProviderErrorCode? error;
+
+  /// Why the price could not be confirmed live; `null` when it was, or when
+  /// this device has no live source.
+  final LiveProblem? liveProblem;
+
+  /// At least one price was read from the live search just now.
+  final bool isLive;
 }
 
 enum CheckRefusal { notFound, noProvider, tooSoon }
@@ -28,6 +43,7 @@ final class MonitorEngine {
     required this.preferences,
     required this.search,
     required this.rates,
+    this.live,
     this.evaluator = const AlertEvaluator(),
     this.limits = const SearchLimits(),
     this.minManualInterval = const Duration(minutes: 15),
@@ -40,6 +56,10 @@ final class MonitorEngine {
   final PreferencesRepository preferences;
   final SearchService search;
   final ExchangeRateService rates;
+
+  /// Confirms prices at the moment of the check; `null` in the background
+  /// worker, which has no browser view.
+  final LivePrices? live;
   final AlertEvaluator evaluator;
   final SearchLimits limits;
 
@@ -49,6 +69,13 @@ final class MonitorEngine {
 
   static const Duration regularInterval = Duration(hours: 20);
 
+  /// Live prices are asked for more often than cached ones change.
+  static const Duration liveInterval = Duration(hours: 6);
+
+  /// Live page views per check of one watch: the chosen dates and the two
+  /// cheapest other ones.
+  static const int maxLivePages = 3;
+
   /// Regular pass over all active watches that are due. [force] ignores the
   /// interval, e.g. for tests.
   Future<List<WatchCheckResult>> runDue({bool force = false}) async {
@@ -56,21 +83,28 @@ final class MonitorEngine {
     await watches.expireOutdated(today: TravelDate.fromDateTime(now));
     await observations.applyRetention();
     final results = <WatchCheckResult>[];
-    if (search.registry.providers.isEmpty) return results;
+    if (search.registry.providers.isEmpty && live == null) return results;
+    final interval = live == null ? regularInterval : liveInterval;
     for (final watch in await watches.listActive()) {
       final last = watch.lastSuccessAt;
-      if (!force && last != null && now.toUtc().difference(last) < regularInterval) continue;
+      if (!force && last != null && now.toUtc().difference(last) < interval) continue;
       results.add(await _check(watch));
     }
     return results;
   }
 
-  Future<(WatchCheckResult?, CheckRefusal?)> checkNow({required String profileId, required String watchId}) async {
+  /// [retry] repeats a check whose live part failed for a reason the user has
+  /// just fixed; the live source keeps its own limits.
+  Future<(WatchCheckResult?, CheckRefusal?)> checkNow({
+    required String profileId,
+    required String watchId,
+    bool retry = false,
+  }) async {
     final watch = await watches.find(profileId: profileId, watchId: watchId);
     if (watch == null) return (null, CheckRefusal.notFound);
-    if (search.registry.eligibleFor(watch.criteria).isEmpty) return (null, CheckRefusal.noProvider);
+    if (live == null && search.registry.eligibleFor(watch.criteria).isEmpty) return (null, CheckRefusal.noProvider);
     final last = watch.lastCheckedAt;
-    if (last != null && _clock().toUtc().difference(last) < minManualInterval) {
+    if (!retry && last != null && _clock().toUtc().difference(last) < minManualInterval) {
       return (null, CheckRefusal.tooSoon);
     }
     return (await _check(watch), null);
@@ -109,9 +143,13 @@ final class MonitorEngine {
       last = progress;
     }
     final progress = last;
+    final cached = progress?.fares ?? const <FoundFare>[];
+    final (confirmed, liveProblem) = await _confirm(watch, cached);
     final checkedAt = _clock().toUtc();
     ProviderErrorCode? error;
-    if (progress == null || progress.total == 0) {
+    if (confirmed.isNotEmpty) {
+      error = null;
+    } else if (progress == null || progress.total == 0) {
       error = ProviderErrorCode.unavailable;
     } else if (progress.fares.isEmpty && progress.errors.isNotEmpty) {
       error = progress.errors.values.first.code;
@@ -122,7 +160,47 @@ final class MonitorEngine {
       checkedAt: checkedAt,
       errorCode: error?.name,
     );
-    return _process(watch, _cheapestPerKey(progress?.fares ?? const []), error: error);
+    // Where the live search answered, a price somebody saw earlier no longer
+    // counts: it must neither enter the history nor cause an alert.
+    final fares = [
+      ...cached.where((f) => !confirmed.containsKey(f.query.dates)),
+      for (final found in confirmed.values) ...found.fares,
+    ];
+    return _process(
+      watch,
+      _cheapestPerKey(fares),
+      error: error,
+      liveProblem: liveProblem,
+      isLive: confirmed.isNotEmpty,
+    );
+  }
+
+  /// Asks the live search about the dates the user chose and, when a cached
+  /// prices for other dates are lower, about those too.
+  Future<(Map<DateCombination, LiveFound>, LiveProblem?)> _confirm(StoredWatch watch, List<FoundFare> cached) async {
+    final live = this.live;
+    if (live == null) return (const <DateCombination, LiveFound>{}, null);
+    final today = TravelDate.fromDateTime(_clock());
+    final criteria = watch.criteria;
+    final chosen = DateCombination(criteria.outbound.date, criteria.inbound?.date);
+    final dates = {
+      if (!chosen.outbound.isBefore(today)) chosen,
+      for (final f in cached)
+        if (!f.offer.isSplitTicket && !f.offer.isDemo) f.query.dates,
+    }.take(maxLivePages);
+    final found = <DateCombination, LiveFound>{};
+    LiveProblem? problem;
+    for (final d in dates) {
+      final result = await live.check(ProviderQuery(criteria: criteria, dates: d, requestId: 'live'));
+      switch (result) {
+        case LiveFound():
+          found[d] = result;
+        case LiveFailed(problem: final p):
+          problem = p;
+      }
+      if (problem != null) break; // the next page would fail the same way
+    }
+    return (found, problem);
   }
 
   /// One fare per provider, dates and stop pattern: the cheapest.
@@ -141,6 +219,8 @@ final class MonitorEngine {
     StoredWatch watch,
     List<FoundFare> fares, {
     required ProviderErrorCode? error,
+    LiveProblem? liveProblem,
+    bool isLive = false,
   }) async {
     final now = _clock();
     final today = TravelDate.fromDateTime(now);
@@ -226,7 +306,14 @@ final class MonitorEngine {
     for (final (key, state) in states) {
       await deliveries.saveThresholdState(watch.id, key, state);
     }
-    return WatchCheckResult(watchId: watch.id, recorded: recorded, alert: alert, error: error);
+    return WatchCheckResult(
+      watchId: watch.id,
+      recorded: recorded,
+      alert: alert,
+      error: error,
+      liveProblem: liveProblem,
+      isLive: isLive,
+    );
   }
 
   static Money? _best(Iterable<FoundFare> fares, ExchangeRateSnapshot? rates) {

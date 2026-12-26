@@ -21,7 +21,7 @@
   "continueAction": "Continue",
   "welcomeTitle": "Watch airfare prices",
   "welcomeTagline": "Air Monitor checks prices every day and tells you when they drop.",
-  "welcomePoint1": "Prices are real: found on Aviasales in the last 7 days. Each one shows when.",
+  "welcomePoint1": "Prices are real: the current one from Google Flights and those people found on Aviasales. Each one shows when it was checked.",
   "welcomePoint2": "We sell nothing. You buy on the airline's or seller's site, which shows the final price.",
   "welcomePoint3": "Your data stays on your device, encrypted.",
   "welcomeStart": "Start searching",
@@ -84,7 +84,7 @@
   "searchAction": "Search flights",
   "watchAction": "Watch this price",
   "searchEmptyTitle": "Where to?",
-  "searchEmptyBody": "Choose a route and dates. We show prices found in the last two days and where to buy.",
+  "searchEmptyBody": "Choose a route and dates. We show the price right now, finds from the last 7 days and where to buy.",
   "searchProgress": "Checking dates: {done} of {total}",
   "@searchProgress": {
     "placeholders": {
@@ -210,7 +210,7 @@
       }
     }
   },
-  "priceDisclaimer": "The seller's site shows the final price; it may have changed.",
+  "priceDisclaimer": "These prices were found by other travellers. The seller's site shows the current one.",
   "issueSamePlace": "Choose two different places",
   "issuePast": "This date has passed",
   "issueTooFar": "Choose a date within a year",
@@ -531,14 +531,12 @@
   "aboutBody": "Air Monitor only shows prices and opens sellers' sites. You buy and pay there.",
   "aboutData": "Airports: OurAirports (public domain) and Wikidata (CC0). Exchange rates: National Bank of Ukraine, bank.gov.ua.",
   "privacy": "Privacy",
-  "privacyBody": "On this device: routes, dates, number and ages of passengers, prices. The database is encrypted. We never collect names, passports or payment data.\n\nSearches send only airport codes, the travel month and currency to our server. To limit abuse, the server keeps an anonymised fingerprint of the IP address for up to 2 days.\n\nIf you sign in, your email, watches and 15 days of history are copied to the cloud (Supabase, EU). You can delete them in Settings.",
+  "privacyBody": "On this device: routes, dates, number and ages of passengers, prices. The database is encrypted. We never collect names, passports or payment data.\n\nTo show the current price, the app opens Google Flights on your device: Google receives the route, dates, number of passengers and your IP address. You can switch this off in Settings.\n\nSearches send only airport codes, the travel month and currency to our server. To limit abuse, the server keeps an anonymised fingerprint of the IP address for up to 2 days.\n\nIf you sign in, your email, watches and 15 days of history are copied to the cloud (Supabase, EU). You can delete them in Settings.",
   "licenses": "Licences",
   "linkFailed": "Could not open the site",
   "trayShow": "Open Air Monitor",
   "trayCheck": "Check prices",
   "trayExit": "Exit",
-  "airlineUnknown": "Airline shown on Aviasales",
-  "timeOnSite": "departure time on the site",
   "soldBy": "sold by {seller}",
   "splitTicket": "Two separate tickets",
   "splitTicketNote": "The sum of two one-way tickets. They are bought separately, so a change to one flight does not affect the other.",
@@ -556,5 +554,78 @@
         "type": "String"
       }
     }
-  }
+  },
+  "olderPrices": "Found over 2 days ago, the price may have changed",
+  "liveNow": "Price now on Google Flights",
+  "liveChecking": "Getting the current price…",
+  "liveSource": "Checked {ago}",
+  "@liveSource": {
+    "placeholders": {
+      "ago": {
+        "type": "String"
+      }
+    }
+  },
+  "liveCheck": "Check now",
+  "liveNone": "Google Flights shows no flights on these dates.",
+  "liveGroupTotal": "Total for {count, plural, one{{count} passenger} other{{count} passengers}}",
+  "@liveGroupTotal": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "liveReturnOpen": "Round trip. You choose the return flight on the site.",
+  "liveMore": "Show {count} more",
+  "@liveMore": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "liveSame": "Price confirmed: {price}",
+  "@liveSame": {
+    "placeholders": {
+      "price": {
+        "type": "String"
+      }
+    }
+  },
+  "liveChanged": "This flight now costs {price}",
+  "@liveChanged": {
+    "placeholders": {
+      "price": {
+        "type": "String"
+      }
+    }
+  },
+  "liveOther": "This flight is not available now. Cheapest: {price}, {airline}, {time}",
+  "@liveOther": {
+    "placeholders": {
+      "price": {
+        "type": "String"
+      },
+      "airline": {
+        "type": "String"
+      },
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "liveConsentTitle": "Google asks about cookies",
+  "liveConsentBody": "Answer once on Google's page and current prices will appear here.",
+  "liveConsentAction": "Answer",
+  "livePaused": "Google asked us to pause. Current prices return within a day.",
+  "liveDailyLimit": "Today's limit of live checks is used up.",
+  "liveOffline": "Could not open Google Flights. Check your internet connection.",
+  "liveUnreadable": "Could not read the price. Open Google Flights to see it.",
+  "liveUnsupported": "No current price for a group like this.",
+  "liveOffNotice": "Current prices are switched off in settings.",
+  "foundEarlier": "Found earlier on Aviasales",
+  "sourceGoogle": "Google Flights: prices at this moment",
+  "sourceGoogleHint": "The app opens the Google Flights page on your device. Google receives the route, dates, number of passengers and your IP address.",
+  "checkDoneLive": "Done: this is the current price"
 }

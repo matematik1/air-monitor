@@ -14,8 +14,6 @@ final class AviasalesProvider implements FlightSearchProvider {
 
   static const String providerId = 'aviasales';
 
-  /// IATA pseudo-code for "any airline": the source did not name one.
-  static const String unknownCarrier = 'YY';
   static const String sellerHost = 'www.aviasales.com';
   static const Duration maxAge = Duration(days: 7);
   static const Duration monthTtl = Duration(minutes: 5);
@@ -211,14 +209,9 @@ final class AviasalesProvider implements FlightSearchProvider {
   }
 
   /// A user who picked one airport must not be shown another one of the same
-  /// city as if it were the same trip. Day prices name no airport and belong
-  /// to the whole city.
+  /// city as if it were the same trip.
   static bool _isOtherAirport(Map<Object?, Object?> item, PlaceCode origin, PlaceCode destination) {
-    bool other(PlaceCode place, Object? airport) {
-      if (place.kind == PlaceKind.city) return false;
-      return airport == null ? MetroArea.of(place.code) != null : airport != place.code;
-    }
-
+    bool other(PlaceCode place, Object? airport) => place.kind == PlaceKind.airport && airport != place.code;
     return other(origin, item['originAirport']) || other(destination, item['destinationAirport']);
   }
 
@@ -233,12 +226,10 @@ final class AviasalesProvider implements FlightSearchProvider {
   ) {
     try {
       final criteria = query.criteria;
-      // Without an airport the price is for the city; the UI then shows the
-      // code the user searched for and asks to check the airport.
-      final from = item['originAirport'] as String? ?? origin.code;
-      final to = item['destinationAirport'] as String? ?? destination.code;
+      final from = item['originAirport'] as String;
+      final to = item['destinationAirport'] as String;
 
-      final carrier = (item['airline'] as String? ?? unknownCarrier).toUpperCase();
+      final carrier = (item['airline'] as String).toUpperCase();
       final stops = item['transfers'] as int;
       final outbound = _leg(
         carrier: carrier,
@@ -246,7 +237,7 @@ final class AviasalesProvider implements FlightSearchProvider {
         from: from,
         to: to,
         day: depart,
-        departureAt: item['departureAt'] as String?,
+        departureAt: item['departureAt'] as String,
         // `durationTo` leaves out transfer time, so it is used for direct
         // flights only; one-way totals include it.
         minutes: back == null
@@ -266,7 +257,7 @@ final class AviasalesProvider implements FlightSearchProvider {
           from: to,
           to: from,
           day: back,
-          departureAt: item['returnAt'] as String?,
+          departureAt: item['returnAt'] as String,
           minutes: returnStops == 0 ? item['durationBackMinutes'] as int? : null,
           stops: returnStops,
         );
@@ -280,7 +271,8 @@ final class AviasalesProvider implements FlightSearchProvider {
           path != null && path.startsWith('/search/') && passengers.total == 1 && passengers.adults == 1
           ? 'https://$sellerHost$path'
           : ManualSearchLinks.aviasalesFor(origin, destination, depart, back, criteria).toString();
-      final seller = (item['seller'] as String?)?.trim() ?? '';
+      final seller = (item['seller'] as String).trim();
+      if (seller.isEmpty || seller.length > 60) return null;
 
       return FareOffer(
         providerId: providerId,
@@ -295,7 +287,7 @@ final class AviasalesProvider implements FlightSearchProvider {
         conditions: FareConditions(cabin: criteria.cabin),
         seller: SellerLink.parse(
           link,
-          sellerName: seller.isEmpty || seller.length > 60 ? 'Aviasales' : seller,
+          sellerName: seller,
           allowedHosts: descriptor.sellerHosts,
         ),
         observedAt: exact ? foundAt : fetchedAt,
@@ -318,13 +310,11 @@ final class AviasalesProvider implements FlightSearchProvider {
     required String from,
     required String to,
     required TravelDate day,
-    required String? departureAt,
+    required String departureAt,
     required int? minutes,
     required int stops,
   }) {
-    final departure = departureAt == null
-        ? ScheduledTime(utc: DateTime.utc(day.year, day.month, day.day, 12), utcOffsetMinutes: 0)
-        : _time(departureAt);
+    final departure = _time(departureAt);
     if (TravelDate.fromDateTime(departure.airportLocal) != day) {
       throw const FormatException('Time and date disagree');
     }
@@ -344,7 +334,6 @@ final class AviasalesProvider implements FlightSearchProvider {
       ),
       stops: stops,
       durationKnown: known,
-      timeKnown: departureAt != null,
     );
   }
 

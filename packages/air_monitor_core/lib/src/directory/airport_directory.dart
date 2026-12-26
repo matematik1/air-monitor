@@ -55,9 +55,6 @@ final class MetroArea {
     MetroArea('DXB', ['DXB', 'DWC']),
   ];
 
-  /// The area an airport belongs to.
-  static MetroArea? of(String airport) => all.where((m) => m.airports.contains(airport)).firstOrNull;
-
   static MetroArea? byCode(String code) => all.where((m) => m.code == code).firstOrNull;
 }
 

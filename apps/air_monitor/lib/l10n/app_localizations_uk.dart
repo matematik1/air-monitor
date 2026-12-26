@@ -79,7 +79,7 @@ class AppLocalizationsUk extends AppLocalizations {
 
   @override
   String get welcomePoint1 =>
-      'Ціни справжні: їх знайшли на Aviasales за останні 7 днів. Біля кожної видно, коли саме.';
+      'Ціни справжні: поточна з Google Flights і ті, що люди знайшли на Aviasales. Біля кожної видно, коли її перевірено.';
 
   @override
   String get welcomePoint2 =>
@@ -213,7 +213,7 @@ class AppLocalizationsUk extends AppLocalizations {
 
   @override
   String get searchEmptyBody =>
-      'Оберіть маршрут і дати. Покажемо ціни, які знаходили за останні дві доби, і посилання, де купити.';
+      'Оберіть маршрут і дати. Покажемо ціну на цей момент, знахідки за останні 7 днів і де купити.';
 
   @override
   String searchProgress(int done, int total) {
@@ -368,7 +368,7 @@ class AppLocalizationsUk extends AppLocalizations {
 
   @override
   String get priceDisclaimer =>
-      'Остаточну ціну показує сайт продавця: вона могла змінитися.';
+      'Це ціни, які вже знайшли інші покупці. Поточну ціну покаже сайт продавця.';
 
   @override
   String get issueSamePlace => 'Виберіть різні міста';
@@ -925,7 +925,7 @@ class AppLocalizationsUk extends AppLocalizations {
 
   @override
   String get privacyBody =>
-      'На пристрої: маршрути, дати, кількість і вік пасажирів, ціни. База зашифрована. Імен, паспортів і платіжних даних ми не збираємо.\n\nДля пошуку на наш сервер ідуть лише коди аеропортів, місяць поїздки й валюта. Щоб обмежити зловживання, сервер зберігає знеособлений відбиток IP-адреси до 2 днів.\n\nЯкщо ви увійшли в акаунт, у хмару (Supabase, ЄС) копіюються пошта, відстеження та історія за 15 днів. Їх можна видалити в налаштуваннях.';
+      'На пристрої: маршрути, дати, кількість і вік пасажирів, ціни. База зашифрована. Імен, паспортів і платіжних даних ми не збираємо.\n\nЩоб показати поточну ціну, програма відкриває Google Flights на вашому пристрої: Google отримує маршрут, дати, кількість пасажирів і вашу IP-адресу. Це можна вимкнути в налаштуваннях.\n\nДля пошуку на наш сервер ідуть лише коди аеропортів, місяць поїздки й валюта. Щоб обмежити зловживання, сервер зберігає знеособлений відбиток IP-адреси до 2 днів.\n\nЯкщо ви увійшли в акаунт, у хмару (Supabase, ЄС) копіюються пошта, відстеження та історія за 15 днів. Їх можна видалити в налаштуваннях.';
 
   @override
   String get licenses => 'Ліцензії';
@@ -943,12 +943,6 @@ class AppLocalizationsUk extends AppLocalizations {
   String get trayExit => 'Вийти';
 
   @override
-  String get airlineUnknown => 'Авіакомпанію покаже Aviasales';
-
-  @override
-  String get timeOnSite => 'час вильоту на сайті';
-
-  @override
   String soldBy(String seller) {
     return 'продає $seller';
   }
@@ -964,4 +958,105 @@ class AppLocalizationsUk extends AppLocalizations {
   String allAirports(String codes) {
     return 'Усі аеропорти: $codes';
   }
+
+  @override
+  String get olderPrices => 'Знайдено понад 2 дні тому, ціна могла змінитися';
+
+  @override
+  String get liveNow => 'Ціна зараз на Google Flights';
+
+  @override
+  String get liveChecking => 'Дізнаємось поточну ціну…';
+
+  @override
+  String liveSource(String ago) {
+    return 'Перевірено $ago';
+  }
+
+  @override
+  String get liveCheck => 'Перевірити зараз';
+
+  @override
+  String get liveNone => 'На ці дати Google Flights не показує рейсів.';
+
+  @override
+  String liveGroupTotal(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count пасажира',
+      many: '$count пасажирів',
+      few: '$count пасажирів',
+      one: '$count пасажира',
+    );
+    return 'Разом за $_temp0';
+  }
+
+  @override
+  String get liveReturnOpen =>
+      'Туди й назад. Зворотний рейс обираєте на сайті.';
+
+  @override
+  String liveMore(int count) {
+    return 'Показати ще $count';
+  }
+
+  @override
+  String liveSame(String price) {
+    return 'Ціна підтверджена: $price';
+  }
+
+  @override
+  String liveChanged(String price) {
+    return 'Зараз цей рейс коштує $price';
+  }
+
+  @override
+  String liveOther(String price, String airline, String time) {
+    return 'Цього рейсу зараз немає. Найдешевший: $price, $airline, $time';
+  }
+
+  @override
+  String get liveConsentTitle => 'Google питає про cookies';
+
+  @override
+  String get liveConsentBody =>
+      'Дайте відповідь на сторінці Google один раз, і поточні ціни з\'являться тут.';
+
+  @override
+  String get liveConsentAction => 'Відповісти';
+
+  @override
+  String get livePaused =>
+      'Google попросив зробити паузу. Поточні ціни повернуться протягом доби.';
+
+  @override
+  String get liveDailyLimit => 'На сьогодні ліміт живих перевірок вичерпано.';
+
+  @override
+  String get liveOffline =>
+      'Не вдалося відкрити Google Flights. Перевірте інтернет.';
+
+  @override
+  String get liveUnreadable =>
+      'Не вдалося прочитати ціну. Відкрийте Google Flights, щоб побачити її.';
+
+  @override
+  String get liveUnsupported => 'Поточна ціна для такої групи недоступна.';
+
+  @override
+  String get liveOffNotice => 'Поточні ціни вимкнено в налаштуваннях.';
+
+  @override
+  String get foundEarlier => 'Знайдено раніше на Aviasales';
+
+  @override
+  String get sourceGoogle => 'Google Flights: ціни на цей момент';
+
+  @override
+  String get sourceGoogleHint =>
+      'Програма відкриває сторінку Google Flights на вашому пристрої. Google отримує маршрут, дати, кількість пасажирів і вашу IP-адресу.';
+
+  @override
+  String get checkDoneLive => 'Готово: це поточна ціна';
 }

@@ -76,12 +76,53 @@ final class ScriptedSource implements FlightSearchProvider {
   }
 }
 
+/// Live answers per date pair; other dates have no flights.
+final class ScriptedLive implements LivePrices {
+  ScriptedLive(this.source, this.clock);
+
+  final ScriptedSource source;
+  final DateTime Function() clock;
+  Map<String, String> prices = {};
+  LiveProblem? problem;
+  final List<String> asked = [];
+
+  @override
+  Future<LiveResult> check(ProviderQuery query) async {
+    asked.add(query.dates.signature);
+    if (problem case final p?) return LiveFailed(p);
+    final price = prices[query.dates.signature];
+    final seen = price == null ? null : source._offer(query, price);
+    return LiveFound(
+      query: query,
+      observedAt: clock(),
+      page: Uri.parse('https://www.google.com/travel/flights'),
+      fares: [
+        if (seen != null)
+          FoundFare(
+            query,
+            FareOffer(
+              providerId: GoogleFlightsLive.providerId,
+              dataKind: ProviderDataKind.live,
+              granularity: PriceGranularity.cheapestForDates,
+              itinerary: seen.itinerary,
+              price: seen.price,
+              conditions: seen.conditions,
+              seller: seen.seller,
+              observedAt: clock(),
+            ),
+          ),
+      ],
+    );
+  }
+}
+
 void main() {
   late Directory dir;
   late AppDatabase db;
   late DateTime now;
   late ScriptedSource source;
   late MonitorEngine engine;
+  late MonitorEngine Function(LivePrices? live) build;
   late StoredProfile profile;
 
   setUp(() async {
@@ -94,7 +135,8 @@ void main() {
       clock: clock,
     ).createGuest(locale: 'uk', displayCurrency: DisplayCurrency.eur, market: MarketCode('UA'));
     source = ScriptedSource(clock);
-    engine = MonitorEngine(
+    build = (live) => MonitorEngine(
+      live: live,
       watches: WatchRepository(db, clock: clock),
       observations: ObservationRepository(db, clock: clock),
       deliveries: DeliveryRepository(db, clock: clock),
@@ -110,6 +152,7 @@ void main() {
       ),
       clock: clock,
     );
+    engine = build(null);
   });
 
   tearDown(() async {
@@ -215,5 +258,52 @@ void main() {
     expect((await engine.checkNow(profileId: profile.id, watchId: w.id)).$1, isNotNull);
     now = now.add(const Duration(minutes: 5));
     expect((await engine.checkNow(profileId: profile.id, watchId: w.id)).$2, CheckRefusal.tooSoon);
+  });
+
+  group('with live prices', () {
+    late ScriptedLive live;
+
+    setUp(() {
+      live = ScriptedLive(source, () => now);
+      engine = build(live);
+    });
+
+    test('the live price replaces what others found earlier', () async {
+      final watch = await newWatch(max: '100');
+      final day = watch.criteria.outbound.date.toIso();
+      source.prices = {day: '40.00'};
+      live.prices = {day: '120.00'};
+      final result = (await engine.runDue()).single;
+      expect((result.isLive, result.alert), (true, null));
+      final stored = await engine.observations.history(profileId: profile.id, watchId: watch.id);
+      expect(stored.map((o) => (o.providerId, o.total.toDecimalString())), [('google_flights', '120.00')]);
+    });
+
+    test('alerts on a live price and checks again after six hours', () async {
+      final watch = await newWatch(max: '100');
+      final day = watch.criteria.outbound.date.toIso();
+      live.prices = {day: '99.00'};
+      expect((await engine.runDue()).single.alert, AlertKind.urgent);
+      now = now.add(const Duration(hours: 5));
+      expect(await engine.runDue(), isEmpty);
+      now = now.add(const Duration(hours: 2));
+      expect(await engine.runDue(), hasLength(1));
+    });
+
+    test('confirms the cheapest other dates, at most three pages', () async {
+      final watch = await newWatch(flex: 3);
+      final d = watch.criteria.outbound.date;
+      source.prices = {for (var i = -3; i <= 3; i++) d.addDays(i).toIso(): '${50 + i}.00'};
+      await engine.runDue();
+      expect(live.asked, [d.toIso(), d.addDays(-3).toIso(), d.addDays(-2).toIso()]);
+    });
+
+    test('falls back to cached prices and says why', () async {
+      final watch = await newWatch();
+      source.prices = {watch.criteria.outbound.date.toIso(): '40.00'};
+      live.problem = LiveProblem.consentNeeded;
+      final result = (await engine.runDue()).single;
+      expect((result.recorded, result.isLive, result.liveProblem), (1, false, LiveProblem.consentNeeded));
+    });
   });
 }

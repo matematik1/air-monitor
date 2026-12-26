@@ -49,7 +49,7 @@ void main() {
           );
         }
       });
-      final app = (await tester.runAsync(() => createTestApp(prices: true)))!;
+      final app = (await tester.runAsync(() => createTestApp(prices: true, live: FakeLive())))!;
       final services = app.services;
       final watch = await tester.runAsync(() async {
         final created = await services.watches.create(

@@ -67,7 +67,7 @@ export function parseFareQuery(params: URLSearchParams, now: number): FareQuery 
 
 export function cacheKey(query: FareQuery): string {
   return [
-    "v3",
+    "v4",
     query.origin,
     query.destination,
     query.departMonth,

@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'dart:io';
 
 import 'package:air_monitor_core/air_monitor_core.dart';
@@ -76,7 +78,39 @@ void main() {
       '/search/KRK1002BCN1702c201',
     );
     final google = ManualSearchLinks.googleFlights(criteria(), dates);
-    expect(google.queryParameters['q'], 'Flights from KRK to BCN on 2027-02-10 through 2027-02-17');
+    expect(google.path, '/travel/flights');
     expect(google.queryParameters['curr'], 'UAH');
+    // The address Google itself uses for this trip with 2 adults.
+    expect(
+      google.queryParameters['tfs'],
+      'Gh4SCjIwMjctMDItMTBqBwgBEgNLUktyBwgBEgNCQ04aHhIKMjAyNy0wMi0xN2oHCAESA0JDTnIHCAESA0tSS0ICAQFIAZgBAQ',
+    );
+  });
+
+  test('google link spells out passengers, cabin and all airports of a city', () {
+    final dates = DateCombination(TravelDate(2027, 2, 10), TravelDate(2027, 2, 17));
+    String tfs(SearchCriteria c, [DateCombination? d]) =>
+        ManualSearchLinks.googleFlights(c, d ?? dates).queryParameters['tfs']!;
+    // Two adults, a child of 7 and a baby on the lap.
+    expect(
+      tfs(criteria(children: [7, 1])),
+      'Gh4SCjIwMjctMDItMTBqBwgBEgNLUktyBwgBEgNCQ04aHhIKMjAyNy0wMi0xN2oHCAESA0JDTnIHCAESA0tSS0IEAQECBEgBmAEB',
+    );
+    // A 14-year-old pays the adult fare; business is cabin 3.
+    final teen = base64Url.decode(base64Url.normalize(tfs(criteria(children: [14], cabin: CabinClass.business))));
+    expect(teen.sublist(teen.length - 10), [0x42, 3, 1, 1, 1, 0x48, 3, 0x98, 1, 1]);
+    final london = SearchCriteria(
+      origin: PlaceCode.airport('BUD'),
+      destination: PlaceCode.city('LON'),
+      tripType: TripType.oneWay,
+      outbound: DateWindow(TravelDate(2027, 1, 23)),
+      passengers: Passengers(adults: 1),
+      market: MarketCode('UA'),
+      displayCurrency: DisplayCurrency.uah,
+    );
+    expect(
+      tfs(london, DateCombination(TravelDate(2027, 1, 23))),
+      'GksSCjIwMjctMDEtMjNqBwgBEgNCVURyBwgBEgNMSFJyBwgBEgNMR1dyBwgBEgNTVE5yBwgBEgNMVE5yBwgBEgNMQ1lyBwgBEgNTRU5CAQFIAZgBAg',
+    );
   });
 }

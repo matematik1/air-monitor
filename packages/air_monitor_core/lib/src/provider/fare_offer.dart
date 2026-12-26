@@ -1,5 +1,6 @@
 import '../money/money.dart';
 import '../search/search_criteria.dart';
+import '../search/travel_date.dart';
 import 'freshness.dart';
 import 'provider_descriptor.dart';
 import 'seller_link.dart';
@@ -68,8 +69,7 @@ final class Leg {
   Leg(List<Segment> segments)
       : segments = List.unmodifiable(segments),
         _summaryStops = null,
-        durationKnown = true,
-      timeKnown = true {
+        durationKnown = true {
     if (segments.isEmpty) throw ArgumentError('A leg needs at least one segment');
     for (var i = 1; i < segments.length; i++) {
       if (!segments[i].departure.utc.isAfter(segments[i - 1].arrival.utc)) {
@@ -80,20 +80,40 @@ final class Leg {
 
   /// A leg whose source reports only the end points and the number of stops.
   /// [whole] spans the full journey; its carrier is the first marketing one.
-  Leg.summary(Segment whole, {required int stops, this.durationKnown = true, this.timeKnown = true})
+  Leg.summary(Segment whole, {required int stops, this.durationKnown = true})
       : segments = List.unmodifiable([whole]),
         _summaryStops = stops {
     if (stops < 0 || stops > 9) throw ArgumentError.value(stops, 'stops');
   }
 
+  /// A direction whose flight nobody named: only route and date are known.
+  /// The carrier is the IATA pseudo-code for "any airline" and the time a
+  /// neutral placeholder; neither is shown.
+  factory Leg.unspecified({required String from, required String to, required TravelDate day}) {
+    final at = DateTime.utc(day.year, day.month, day.day, 12);
+    return Leg.summary(
+      Segment(
+        carrier: anyCarrier,
+        flightNumber: null,
+        from: from,
+        to: to,
+        departure: ScheduledTime(utc: at, utcOffsetMinutes: 0),
+        arrival: ScheduledTime(utc: at.add(const Duration(minutes: 1)), utcOffsetMinutes: 0),
+      ),
+      stops: 0,
+      durationKnown: false,
+    );
+  }
+
+  static const String anyCarrier = 'YY';
+
   final List<Segment> segments;
   final int? _summaryStops;
 
+  bool get isUnspecified => segments.first.carrier == anyCarrier;
+
   /// False when the source gave no duration; [arrival] is then a placeholder.
   final bool durationKnown;
-
-  /// False when only the travel day is known; [departure] is then noon.
-  final bool timeKnown;
 
   /// True when transfer airports and connecting flights are unknown.
   bool get isSummary => _summaryStops != null;

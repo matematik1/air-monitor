@@ -79,7 +79,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get welcomePoint1 =>
-      'Prices are real: found on Aviasales in the last 7 days. Each one shows when.';
+      'Prices are real: the current one from Google Flights and those people found on Aviasales. Each one shows when it was checked.';
 
   @override
   String get welcomePoint2 =>
@@ -208,7 +208,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get searchEmptyBody =>
-      'Choose a route and dates. We show prices found in the last two days and where to buy.';
+      'Choose a route and dates. We show the price right now, finds from the last 7 days and where to buy.';
 
   @override
   String searchProgress(int done, int total) {
@@ -351,7 +351,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get priceDisclaimer =>
-      'The seller\'s site shows the final price; it may have changed.';
+      'These prices were found by other travellers. The seller\'s site shows the current one.';
 
   @override
   String get issueSamePlace => 'Choose two different places';
@@ -903,7 +903,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get privacyBody =>
-      'On this device: routes, dates, number and ages of passengers, prices. The database is encrypted. We never collect names, passports or payment data.\n\nSearches send only airport codes, the travel month and currency to our server. To limit abuse, the server keeps an anonymised fingerprint of the IP address for up to 2 days.\n\nIf you sign in, your email, watches and 15 days of history are copied to the cloud (Supabase, EU). You can delete them in Settings.';
+      'On this device: routes, dates, number and ages of passengers, prices. The database is encrypted. We never collect names, passports or payment data.\n\nTo show the current price, the app opens Google Flights on your device: Google receives the route, dates, number of passengers and your IP address. You can switch this off in Settings.\n\nSearches send only airport codes, the travel month and currency to our server. To limit abuse, the server keeps an anonymised fingerprint of the IP address for up to 2 days.\n\nIf you sign in, your email, watches and 15 days of history are copied to the cloud (Supabase, EU). You can delete them in Settings.';
 
   @override
   String get licenses => 'Licences';
@@ -921,12 +921,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get trayExit => 'Exit';
 
   @override
-  String get airlineUnknown => 'Airline shown on Aviasales';
-
-  @override
-  String get timeOnSite => 'departure time on the site';
-
-  @override
   String soldBy(String seller) {
     return 'sold by $seller';
   }
@@ -942,4 +936,103 @@ class AppLocalizationsEn extends AppLocalizations {
   String allAirports(String codes) {
     return 'All airports: $codes';
   }
+
+  @override
+  String get olderPrices => 'Found over 2 days ago, the price may have changed';
+
+  @override
+  String get liveNow => 'Price now on Google Flights';
+
+  @override
+  String get liveChecking => 'Getting the current price…';
+
+  @override
+  String liveSource(String ago) {
+    return 'Checked $ago';
+  }
+
+  @override
+  String get liveCheck => 'Check now';
+
+  @override
+  String get liveNone => 'Google Flights shows no flights on these dates.';
+
+  @override
+  String liveGroupTotal(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count passengers',
+      one: '$count passenger',
+    );
+    return 'Total for $_temp0';
+  }
+
+  @override
+  String get liveReturnOpen =>
+      'Round trip. You choose the return flight on the site.';
+
+  @override
+  String liveMore(int count) {
+    return 'Show $count more';
+  }
+
+  @override
+  String liveSame(String price) {
+    return 'Price confirmed: $price';
+  }
+
+  @override
+  String liveChanged(String price) {
+    return 'This flight now costs $price';
+  }
+
+  @override
+  String liveOther(String price, String airline, String time) {
+    return 'This flight is not available now. Cheapest: $price, $airline, $time';
+  }
+
+  @override
+  String get liveConsentTitle => 'Google asks about cookies';
+
+  @override
+  String get liveConsentBody =>
+      'Answer once on Google\'s page and current prices will appear here.';
+
+  @override
+  String get liveConsentAction => 'Answer';
+
+  @override
+  String get livePaused =>
+      'Google asked us to pause. Current prices return within a day.';
+
+  @override
+  String get liveDailyLimit => 'Today\'s limit of live checks is used up.';
+
+  @override
+  String get liveOffline =>
+      'Could not open Google Flights. Check your internet connection.';
+
+  @override
+  String get liveUnreadable =>
+      'Could not read the price. Open Google Flights to see it.';
+
+  @override
+  String get liveUnsupported => 'No current price for a group like this.';
+
+  @override
+  String get liveOffNotice => 'Current prices are switched off in settings.';
+
+  @override
+  String get foundEarlier => 'Found earlier on Aviasales';
+
+  @override
+  String get sourceGoogle => 'Google Flights: prices at this moment';
+
+  @override
+  String get sourceGoogleHint =>
+      'The app opens the Google Flights page on your device. Google receives the route, dates, number of passengers and your IP address.';
+
+  @override
+  String get checkDoneLive => 'Done: this is the current price';
 }

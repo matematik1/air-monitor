@@ -34,8 +34,8 @@ final class TestApp {
 
 final testNow = DateTime(2027, 1, 10, 12);
 
-/// Answers like our price Worker: a named ticket, an older one with a stop
-/// and a day price without a flight for every route.
+/// Answers like our price Worker: a fresh ticket, an older one with a stop
+/// and cheaper one-way tickets on other days.
 http.Response fakePrices(http.Request request) {
   final q = request.url.queryParameters;
   final back = q['return'];
@@ -71,7 +71,7 @@ http.Response fakePrices(http.Request request) {
     if (back == null)
       for (final day in ['25', '31'])
         fare(day, '930.00', {
-          for (final key in ['originAirport', 'destinationAirport', 'airline', 'flightNumber', 'departureAt', 'path']) key: null,
+          'airline': 'FR',
           'seller': 'Tickets',
         }),
   ];
@@ -89,7 +89,72 @@ http.Response fakePrices(http.Request request) {
   );
 }
 
-Future<TestApp> createTestApp({bool demo = false, bool prices = false, String locale = 'uk'}) async {
+/// Live answers without a browser; [problem] or made-up current flights.
+final class FakeLive implements LivePrices {
+  LiveProblem? problem;
+  final List<String> asked = [];
+
+  @override
+  Future<LiveResult> check(ProviderQuery query) async {
+    asked.add(query.dates.signature);
+    if (problem case final p?) return LiveFailed(p);
+    final page = GoogleFlightsLink.build(query.criteria, query.dates);
+    final day = query.dates.outbound;
+    FoundFare fare(String carrier, String number, String price, int hour, {int stops = 0}) {
+      final at = DateTime.utc(day.year, day.month, day.day, hour, 5);
+      final back = query.dates.inbound;
+      return FoundFare(
+        query,
+        FareOffer(
+          providerId: GoogleFlightsLive.providerId,
+          dataKind: ProviderDataKind.live,
+          granularity: PriceGranularity.cheapestForDates,
+          itinerary: Itinerary(
+            outbound: Leg.summary(
+              Segment(
+                carrier: carrier,
+                flightNumber: number,
+                from: query.criteria.origin.code,
+                to: query.criteria.destination.code,
+                departure: ScheduledTime(utc: at, utcOffsetMinutes: 0),
+                arrival: ScheduledTime(utc: at.add(const Duration(minutes: 165)), utcOffsetMinutes: 0),
+              ),
+              stops: stops,
+            ),
+            inbound: back == null
+                ? null
+                : Leg.unspecified(from: query.criteria.destination.code, to: query.criteria.origin.code, day: back),
+          ),
+          price: FarePrice(
+            total: Money.parse(price, query.criteria.displayCurrency.currency),
+            passengerCount: query.criteria.passengers.total,
+          ),
+          conditions: FareConditions(cabin: query.criteria.cabin),
+          seller: SellerLink.parse(
+            page.toString(),
+            sellerName: GoogleFlightsLive.sellerName,
+            allowedHosts: const {GoogleFlightsLink.host},
+          ),
+          observedAt: testNow,
+        ),
+      );
+    }
+
+    return LiveFound(
+      query: query,
+      observedAt: testNow,
+      page: page,
+      fares: [fare('W6', '2003', '1990', 6), fare('LO', '441', '3120', 14, stops: 1)],
+    );
+  }
+}
+
+Future<TestApp> createTestApp({
+  bool demo = false,
+  bool prices = false,
+  String locale = 'uk',
+  LivePrices? live,
+}) async {
   final database = AppDatabase(NativeDatabase.memory());
   final airports = AirportDirectory.parse(
     airportsTsv: File('assets/data/airports.tsv').readAsStringSync(),
@@ -98,6 +163,7 @@ Future<TestApp> createTestApp({bool demo = false, bool prices = false, String lo
   final services = AppServices(
     database: database,
     airports: airports,
+    live: (_) => live,
     clock: () => testNow,
     registry: prices
         ? ProviderRegistry([

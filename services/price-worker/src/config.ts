@@ -27,7 +27,8 @@ export const defaultDeps: Deps = {
 export const HOUR_MS = 3_600_000;
 export const DAY_MS = 24 * HOUR_MS;
 
-export const CACHE_TTL_MS = 3 * HOUR_MS;
+/** Short, so a search just made on the Aviasales site soon shows here too. */
+export const CACHE_TTL_MS = 20 * 60_000;
 /** Upstream keeps fares that travellers found within the last seven days. */
 export const MAX_AGE_HOURS = 168;
 /** The Aviasales site whose searches are preferred. */

@@ -2,16 +2,15 @@ import { DAY_MS, MAX_MONTH_FARES } from "./config";
 import { type FareQuery, isCalendarDate } from "./validation";
 
 export interface Fare {
-  /** Calendar dates at the airports; always known. */
+  /** Calendar dates at the airports. */
   departDate: string;
   returnDate: string | null;
-  /** Airport, airline and time are null when only the day's price is known. */
-  originAirport: string | null;
-  destinationAirport: string | null;
+  originAirport: string;
+  destinationAirport: string;
   price: string;
-  airline: string | null;
+  airline: string;
   flightNumber: string | null;
-  departureAt: string | null;
+  departureAt: string;
   returnAt: string | null;
   transfers: number;
   returnTransfers: number | null;
@@ -20,7 +19,7 @@ export interface Fare {
   durationBackMinutes: number | null;
   foundAt: string | null;
   /** Agency or airline that offered the price. */
-  seller: string | null;
+  seller: string;
   path: string | null;
 }
 
@@ -48,69 +47,6 @@ export function parseTickets(items: readonly unknown[], query: FareQuery, now: n
   return fares;
 }
 
-/** Cheapest price per day; the flight itself is not named by this method. */
-export function parseDays(items: readonly unknown[], query: FareQuery, now: number): Fare[] {
-  const fares: Fare[] = [];
-  for (const item of items.slice(0, 62)) {
-    if (!isItem(item)) continue;
-    const departDate = item["depart_date"];
-    const price = formatPrice(item["value"]);
-    const transfers = integerUpTo(item["number_of_changes"], 0, MAX_TRANSFERS);
-    const foundAt = timestamp(item["found_at"]);
-    const epochMs = foundAt === null ? null : Date.parse(foundAt);
-    if (
-      typeof departDate !== "string" ||
-      !isCalendarDate(departDate) ||
-      departDate.slice(0, 7) !== query.departMonth ||
-      // For an airport upstream answers with the whole city: not the same trip.
-      item["origin"] !== query.origin ||
-      item["destination"] !== query.destination ||
-      (item["return_date"] ?? "") !== "" ||
-      (item["trip_class"] ?? 0) !== 0 ||
-      item["actual"] === false ||
-      price === null ||
-      transfers === null ||
-      epochMs === null ||
-      epochMs > now + CLOCK_SKEW_MS ||
-      epochMs < now - MAX_FOUND_AGE_MS
-    ) {
-      continue;
-    }
-    fares.push({
-      departDate,
-      returnDate: null,
-      originAirport: null,
-      destinationAirport: null,
-      price,
-      airline: null,
-      flightNumber: null,
-      departureAt: null,
-      returnAt: null,
-      transfers,
-      returnTransfers: null,
-      durationMinutes: duration(item["duration"]),
-      durationToMinutes: null,
-      durationBackMinutes: null,
-      foundAt: new Date(Math.min(epochMs, now)).toISOString(),
-      seller: sellerName(item["gate"]),
-      path: null,
-    });
-  }
-  return fares;
-}
-
-/** Adds a day's price unless a named ticket already shows the same offer. */
-export function mergeDays(tickets: Fare[], days: Fare[]): Fare[] {
-  const known = new Map(tickets.map((t) => [`${t.departDate}|${t.price}|${t.transfers}`, t]));
-  const extra: Fare[] = [];
-  for (const day of days) {
-    const ticket = known.get(`${day.departDate}|${day.price}|${day.transfers}`);
-    if (ticket === undefined) extra.push(day);
-    else ticket.foundAt ??= day.foundAt;
-  }
-  return [...tickets, ...extra];
-}
-
 /** Returns null for an item that is malformed or answers a different search. */
 function parseTicket(item: Item, query: FareQuery, now: number): Fare | null {
   const originAirport = matching(item["origin_airport"], AIRPORT);
@@ -119,7 +55,10 @@ function parseTicket(item: Item, query: FareQuery, now: number): Fare | null {
   const price = formatPrice(item["price"]);
   const transfers = integerUpTo(item["transfers"], 0, MAX_TRANSFERS);
   const departureAt = timestamp(item["departure_at"]);
+  // A real offer always names who sells it; an estimate does not.
+  const seller = sellerName(item["gate"]);
   if (
+    seller === null ||
     originAirport === null ||
     destinationAirport === null ||
     airline === null ||
@@ -167,7 +106,7 @@ function parseTicket(item: Item, query: FareQuery, now: number): Fare | null {
     durationToMinutes: duration(item["duration_to"]),
     durationBackMinutes: isRoundTrip ? duration(item["duration_back"]) : null,
     foundAt: path === null ? null : foundAtFromPath(path, now),
-    seller: sellerName(item["gate"]),
+    seller,
     path,
   };
 }

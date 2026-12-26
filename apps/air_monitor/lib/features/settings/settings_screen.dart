@@ -236,6 +236,7 @@ class _MonitorState extends State<_Monitor> {
         Text(l10n.sourcesTitle, style: context.text.labelLarge),
         const SizedBox(height: 4),
         _SourceTile(),
+        if (services.live != null) const _LiveTile(),
       ],
     );
   }
@@ -258,6 +259,28 @@ class _SourceTile extends StatelessWidget {
       leading: Icon(icon, color: color),
       title: Text(l10n.sourceAviasales),
       subtitle: Text(label),
+    );
+  }
+}
+
+class _LiveTile extends StatelessWidget {
+  const _LiveTile();
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = context.l10n;
+    final device = context.services.device;
+    return StreamBuilder<String?>(
+      stream: device.watch(DeviceStateRepository.livePrices),
+      builder: (context, snapshot) => SwitchListTile(
+        key: const Key('live-prices'),
+        contentPadding: EdgeInsets.zero,
+        secondary: const Icon(Icons.bolt),
+        title: Text(l10n.sourceGoogle),
+        subtitle: Text(l10n.sourceGoogleHint),
+        value: snapshot.data != '0',
+        onChanged: (on) => device.write(DeviceStateRepository.livePrices, on ? '1' : '0'),
+      ),
     );
   }
 }

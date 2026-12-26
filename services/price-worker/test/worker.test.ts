@@ -4,7 +4,6 @@ import { formatPrice } from "../src/fares";
 import {
   CLIENT_IP,
   createHarness,
-  day,
   type Json,
   linkFoundAt,
   ok,
@@ -18,7 +17,8 @@ import {
   TOKEN,
 } from "./support";
 
-const HOUR = 3_600_000;
+const MINUTE = 60_000;
+const HOUR = 60 * MINUTE;
 const DAY = 24 * HOUR;
 
 const harness = createHarness({ TRAVELPAYOUTS_TOKEN: TOKEN, RATE_LIMIT_SALT: SALT });
@@ -130,7 +130,7 @@ describe("validation", () => {
 describe("upstream request", () => {
   it("sends the token only in the header", async () => {
     await app.fares();
-    expect(app.calls).toHaveLength(2);
+    expect(app.calls).toHaveLength(1);
     for (const { url, init } of app.calls) {
       const headers = new Headers(init.headers);
       expect(headers.get("X-Access-Token")).toBe(TOKEN);
@@ -233,73 +233,18 @@ describe("fares", () => {
     expect((await firstFare(await app.fares()))["foundAt"]).toBeNull();
   });
 
-  it("adds the price of a day that has no named ticket", async () => {
-    app.prices = () => ok([]);
-    app.matrix = () => ok([day({ depart_date: "2027-02-11" })]);
-    expect(await firstFare(await app.fares())).toEqual({
-      departDate: "2027-02-11",
-      returnDate: null,
-      originAirport: null,
-      destinationAirport: null,
-      price: "45.00",
-      airline: null,
-      flightNumber: null,
-      departureAt: null,
-      returnAt: null,
-      transfers: 1,
-      returnTransfers: null,
-      durationMinutes: 400,
-      durationToMinutes: null,
-      durationBackMinutes: null,
-      foundAt: "2026-12-24T03:00:00.000Z",
-      seller: "Kiwi.com",
-      path: null,
-    });
-  });
-
-  it("shows one offer once and takes its age from the day price", async () => {
-    app.prices = () => ok([ticket({ link: "/search/x" })]);
-    app.matrix = () => ok([day({ value: 59, number_of_changes: 0 })]);
-    expect(await firstFare(await app.fares())).toMatchObject({
-      airline: "FR",
-      foundAt: "2026-12-24T03:00:00.000Z",
-    });
-  });
-
   it.each([
-    ["another month", { depart_date: "2027-03-10" }],
-    ["a return date", { return_date: "2027-02-12" }],
-    ["business class", { trip_class: 1 }],
-    ["an outdated mark", { actual: false }],
-    ["no time", { found_at: null }],
-    ["a future time", { found_at: "2026-12-27T00:00:00Z" }],
-    ["a time over a week ago", { found_at: "2026-12-18T00:00:00Z" }],
-    ["a broken price", { value: "45" }],
-    ["the whole city instead of the airport", { destination: "PAR" }],
-  ])("ignores a day price with %s", async (_name, change) => {
-    app.prices = () => ok([]);
-    app.matrix = () => ok([day(change)]);
+    ["no agency", { gate: "" }],
+    ["a missing agency", { gate: undefined }],
+    ["markup in the agency", { gate: "<b>x</b>" }],
+  ])("drops a price with %s, because it is an estimate", async (_name, change) => {
+    app.prices = () => ok([ticket(change)]);
     expect(await (await app.fares()).json()).toMatchObject({ fares: [] });
   });
 
-  it.each([
-    ["fails", () => new Response("no", { status: 500 })],
-    ["is rate limited", () => new Response("no", { status: 429 })],
-    ["uses another currency", () => ok([day()], { currency: "rub" })],
-    ["returns broken JSON", () => new Response("{")],
-  ])("keeps the tickets when month-matrix %s", async (_name, responder) => {
-    app.matrix = responder;
-    expect(await firstFare(await app.fares())).toMatchObject({ price: "59.00", airline: "FR" });
-  });
-
-  it("lists the tickets of a month and the days without one", async () => {
-    app.matrix = () => ok([day({ depart_date: "2027-02-11" }), day({ depart_date: "2027-02-12", value: 30 })]);
-    const { fares } = await (await app.fares()).json<{ fares: Json[] }>();
-    expect(fares.map((f) => [f["departDate"], f["price"], f["airline"]])).toEqual([
-      ["2027-02-10", "59.00", "FR"],
-      ["2027-02-11", "45.00", null],
-      ["2027-02-12", "30.00", null],
-    ]);
+  it("asks only the method that returns real tickets", async () => {
+    await app.fares();
+    expect(app.calls.map(({ url }) => url.pathname)).toEqual(["/aviasales/v3/prices_for_dates"]);
   });
 
   it("accepts hryvnia", async () => {
@@ -408,29 +353,29 @@ describe("price text", () => {
 });
 
 describe("cache", () => {
-  it("answers from D1 for three hours without calling upstream", async () => {
+  it("answers from D1 for 20 minutes without calling upstream", async () => {
     const fresh = await (await app.fares()).json<Json>();
-    app.now += 3 * HOUR - 1;
+    app.now += 20 * MINUTE - 1;
     const cached = await (await app.fares()).json<Json>();
     expect(cached).toEqual({ ...fresh, cached: true });
-    expect(app.calls).toHaveLength(2);
+    expect(app.calls).toHaveLength(1);
 
     app.now += 1;
     expect(await (await app.fares()).json()).toMatchObject({
       cached: false,
-      fetchedAt: "2026-12-26T13:15:00.000Z",
+      fetchedAt: "2026-12-26T10:35:00.000Z",
     });
-    expect(app.calls).toHaveLength(4);
+    expect(app.calls).toHaveLength(2);
   });
 
   it("ignores parameter order but separates different searches", async () => {
     await app.fares();
     await app.fares("currency=eur&depart=2027-02&destination=LON&origin=KRK");
-    expect(app.calls).toHaveLength(2);
+    expect(app.calls).toHaveLength(1);
     for (const search of [ROUND_TRIP, ONE_WAY.replace("eur", "usd"), ONE_WAY.replace("2027-02", "2027-03")]) {
       expect(await (await app.fares(search)).json()).toMatchObject({ cached: false });
     }
-    expect(app.calls).toHaveLength(7);
+    expect(app.calls).toHaveLength(4);
   });
 
   it("does not cache failures", async () => {
@@ -448,13 +393,13 @@ describe("cache", () => {
     const responses = await Promise.all([app.fares(), app.fares(), app.fares()]);
     const bodies = await Promise.all(responses.map((response) => response.json<Json>()));
     expect(bodies.map((body) => body["cached"]).sort()).toEqual([false, true, true]);
-    expect(app.calls).toHaveLength(2);
+    expect(app.calls).toHaveLength(1);
   });
 
   it("does not wait forever for an abandoned refresh", async () => {
     await db
       .prepare("INSERT INTO fare_cache (cache_key, lease_until) VALUES (?1, ?2)")
-      .bind("v3|KRK|LON|2027-02|-|eur", START + DAY)
+      .bind("v4|KRK|LON|2027-02|-|eur", START + DAY)
       .run();
     expect((await app.fares()).status).toBe(200);
     expect(app.now - START).toBe(10_000);
@@ -536,13 +481,13 @@ describe("limits", () => {
   });
 
   it("stops at the global daily cap but still serves the cache", async () => {
-    app.env.UPSTREAM_DAILY_CAP = 3;
+    app.env.UPSTREAM_DAILY_CAP = 2;
     await app.fares();
     await app.fares(ROUND_TRIP);
     const blocked = await app.fares(ONE_WAY.replace("eur", "usd"));
     expect(blocked.headers.get("Retry-After")).toBe(String(13.75 * 3600));
     await expectError(blocked, 503, "quota_exhausted");
-    expect(app.calls).toHaveLength(3);
+    expect(app.calls).toHaveLength(2);
     expect(await (await app.fares()).json()).toMatchObject({ cached: true });
 
     app.now += DAY;
@@ -557,7 +502,7 @@ describe("limits", () => {
 
   it("uses a cap of 20000 calls by default", async () => {
     await db
-      .prepare("INSERT INTO upstream_usage (day, calls) VALUES ('2026-12-26', 19998)")
+      .prepare("INSERT INTO upstream_usage (day, calls) VALUES ('2026-12-26', 19999)")
       .run();
     expect((await app.fares()).status).toBe(200);
     await expectError(await app.fares(ROUND_TRIP), 503, "quota_exhausted");
@@ -576,7 +521,7 @@ describe("limits", () => {
     const count = "SELECT COUNT(*) AS n FROM fare_cache";
     expect(await db.prepare(count).first()).toEqual({ n: 2 });
 
-    app.now += 3 * HOUR;
+    app.now += 20 * MINUTE;
     await app.runCron();
     expect(await db.prepare(count).first()).toEqual({ n: 0 });
   });

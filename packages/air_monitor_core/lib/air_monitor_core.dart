@@ -8,6 +8,7 @@ library;
 export 'src/alerts/alert_rules.dart';
 export 'src/directory/airline_directory.dart';
 export 'src/directory/airport_directory.dart';
+export 'src/directory/google_flights_link.dart';
 export 'src/directory/manual_search_links.dart';
 export 'src/history/retention.dart';
 export 'src/money/currency.dart';

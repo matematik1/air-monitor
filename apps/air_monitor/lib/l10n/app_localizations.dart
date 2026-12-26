@@ -227,7 +227,7 @@ abstract class AppLocalizations {
   /// No description provided for @welcomePoint1.
   ///
   /// In en, this message translates to:
-  /// **'Prices are real: found on Aviasales in the last 7 days. Each one shows when.'**
+  /// **'Prices are real: the current one from Google Flights and those people found on Aviasales. Each one shows when it was checked.'**
   String get welcomePoint1;
 
   /// No description provided for @welcomePoint2.
@@ -437,7 +437,7 @@ abstract class AppLocalizations {
   /// No description provided for @searchEmptyBody.
   ///
   /// In en, this message translates to:
-  /// **'Choose a route and dates. We show prices found in the last two days and where to buy.'**
+  /// **'Choose a route and dates. We show the price right now, finds from the last 7 days and where to buy.'**
   String get searchEmptyBody;
 
   /// No description provided for @searchProgress.
@@ -593,7 +593,7 @@ abstract class AppLocalizations {
   /// No description provided for @priceDisclaimer.
   ///
   /// In en, this message translates to:
-  /// **'The seller\'s site shows the final price; it may have changed.'**
+  /// **'These prices were found by other travellers. The seller\'s site shows the current one.'**
   String get priceDisclaimer;
 
   /// No description provided for @issueSamePlace.
@@ -1529,7 +1529,7 @@ abstract class AppLocalizations {
   /// No description provided for @privacyBody.
   ///
   /// In en, this message translates to:
-  /// **'On this device: routes, dates, number and ages of passengers, prices. The database is encrypted. We never collect names, passports or payment data.\n\nSearches send only airport codes, the travel month and currency to our server. To limit abuse, the server keeps an anonymised fingerprint of the IP address for up to 2 days.\n\nIf you sign in, your email, watches and 15 days of history are copied to the cloud (Supabase, EU). You can delete them in Settings.'**
+  /// **'On this device: routes, dates, number and ages of passengers, prices. The database is encrypted. We never collect names, passports or payment data.\n\nTo show the current price, the app opens Google Flights on your device: Google receives the route, dates, number of passengers and your IP address. You can switch this off in Settings.\n\nSearches send only airport codes, the travel month and currency to our server. To limit abuse, the server keeps an anonymised fingerprint of the IP address for up to 2 days.\n\nIf you sign in, your email, watches and 15 days of history are copied to the cloud (Supabase, EU). You can delete them in Settings.'**
   String get privacyBody;
 
   /// No description provided for @licenses.
@@ -1562,18 +1562,6 @@ abstract class AppLocalizations {
   /// **'Exit'**
   String get trayExit;
 
-  /// No description provided for @airlineUnknown.
-  ///
-  /// In en, this message translates to:
-  /// **'Airline shown on Aviasales'**
-  String get airlineUnknown;
-
-  /// No description provided for @timeOnSite.
-  ///
-  /// In en, this message translates to:
-  /// **'departure time on the site'**
-  String get timeOnSite;
-
   /// No description provided for @soldBy.
   ///
   /// In en, this message translates to:
@@ -1597,6 +1585,156 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'All airports: {codes}'**
   String allAirports(String codes);
+
+  /// No description provided for @olderPrices.
+  ///
+  /// In en, this message translates to:
+  /// **'Found over 2 days ago, the price may have changed'**
+  String get olderPrices;
+
+  /// No description provided for @liveNow.
+  ///
+  /// In en, this message translates to:
+  /// **'Price now on Google Flights'**
+  String get liveNow;
+
+  /// No description provided for @liveChecking.
+  ///
+  /// In en, this message translates to:
+  /// **'Getting the current price…'**
+  String get liveChecking;
+
+  /// No description provided for @liveSource.
+  ///
+  /// In en, this message translates to:
+  /// **'Checked {ago}'**
+  String liveSource(String ago);
+
+  /// No description provided for @liveCheck.
+  ///
+  /// In en, this message translates to:
+  /// **'Check now'**
+  String get liveCheck;
+
+  /// No description provided for @liveNone.
+  ///
+  /// In en, this message translates to:
+  /// **'Google Flights shows no flights on these dates.'**
+  String get liveNone;
+
+  /// No description provided for @liveGroupTotal.
+  ///
+  /// In en, this message translates to:
+  /// **'Total for {count, plural, one{{count} passenger} other{{count} passengers}}'**
+  String liveGroupTotal(int count);
+
+  /// No description provided for @liveReturnOpen.
+  ///
+  /// In en, this message translates to:
+  /// **'Round trip. You choose the return flight on the site.'**
+  String get liveReturnOpen;
+
+  /// No description provided for @liveMore.
+  ///
+  /// In en, this message translates to:
+  /// **'Show {count} more'**
+  String liveMore(int count);
+
+  /// No description provided for @liveSame.
+  ///
+  /// In en, this message translates to:
+  /// **'Price confirmed: {price}'**
+  String liveSame(String price);
+
+  /// No description provided for @liveChanged.
+  ///
+  /// In en, this message translates to:
+  /// **'This flight now costs {price}'**
+  String liveChanged(String price);
+
+  /// No description provided for @liveOther.
+  ///
+  /// In en, this message translates to:
+  /// **'This flight is not available now. Cheapest: {price}, {airline}, {time}'**
+  String liveOther(String price, String airline, String time);
+
+  /// No description provided for @liveConsentTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Google asks about cookies'**
+  String get liveConsentTitle;
+
+  /// No description provided for @liveConsentBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Answer once on Google\'s page and current prices will appear here.'**
+  String get liveConsentBody;
+
+  /// No description provided for @liveConsentAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Answer'**
+  String get liveConsentAction;
+
+  /// No description provided for @livePaused.
+  ///
+  /// In en, this message translates to:
+  /// **'Google asked us to pause. Current prices return within a day.'**
+  String get livePaused;
+
+  /// No description provided for @liveDailyLimit.
+  ///
+  /// In en, this message translates to:
+  /// **'Today\'s limit of live checks is used up.'**
+  String get liveDailyLimit;
+
+  /// No description provided for @liveOffline.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not open Google Flights. Check your internet connection.'**
+  String get liveOffline;
+
+  /// No description provided for @liveUnreadable.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not read the price. Open Google Flights to see it.'**
+  String get liveUnreadable;
+
+  /// No description provided for @liveUnsupported.
+  ///
+  /// In en, this message translates to:
+  /// **'No current price for a group like this.'**
+  String get liveUnsupported;
+
+  /// No description provided for @liveOffNotice.
+  ///
+  /// In en, this message translates to:
+  /// **'Current prices are switched off in settings.'**
+  String get liveOffNotice;
+
+  /// No description provided for @foundEarlier.
+  ///
+  /// In en, this message translates to:
+  /// **'Found earlier on Aviasales'**
+  String get foundEarlier;
+
+  /// No description provided for @sourceGoogle.
+  ///
+  /// In en, this message translates to:
+  /// **'Google Flights: prices at this moment'**
+  String get sourceGoogle;
+
+  /// No description provided for @sourceGoogleHint.
+  ///
+  /// In en, this message translates to:
+  /// **'The app opens the Google Flights page on your device. Google receives the route, dates, number of passengers and your IP address.'**
+  String get sourceGoogleHint;
+
+  /// No description provided for @checkDoneLive.
+  ///
+  /// In en, this message translates to:
+  /// **'Done: this is the current price'**
+  String get checkDoneLive;
 }
 
 class _AppLocalizationsDelegate
