@@ -37,8 +37,8 @@ final class StorageUnavailable extends LocalStorageState {
 
 const String databaseFileName = 'air_monitor.db';
 
-/// Opens the encrypted database and ensures a guest profile exists.
-/// Never deletes or recreates data on failure.
+/// Opens the encrypted database and picks the active profile, creating a
+/// guest on first run. Never deletes or recreates data on failure.
 Future<LocalStorageState> openLocalStorage({
   required String locale,
   DatabaseKeyStore? keyStore,
@@ -49,17 +49,18 @@ Future<LocalStorageState> openLocalStorage({
     final dir = directory ?? await getApplicationSupportDirectory();
     await dir.create(recursive: true);
     final file = File('${dir.path}${Platform.pathSeparator}$databaseFileName');
-    final key = await obtainDatabaseKey(
-      keyStore ?? SecureDatabaseKeyStore(),
-      databaseExists: await file.exists(),
-    );
+    final key = await obtainDatabaseKey(keyStore ?? SecureDatabaseKeyStore(), databaseExists: await file.exists());
     database = await openEncryptedDatabase(file, key);
+    final profiles = ProfileRepository(database);
+    final chosen = await DeviceStateRepository(database).read(DeviceStateRepository.activeProfile);
     final uk = locale == 'uk';
-    final profile = await ProfileRepository(database).ensureGuest(
-      locale: uk ? 'uk' : 'en',
-      displayCurrency: uk ? DisplayCurrency.uah : DisplayCurrency.eur,
-      market: MarketCode('UA'),
-    );
+    final profile =
+        (chosen == null ? null : await profiles.find(chosen)) ??
+        await profiles.ensureGuest(
+          locale: uk ? 'uk' : 'en',
+          displayCurrency: uk ? DisplayCurrency.uah : DisplayCurrency.eur,
+          market: MarketCode('UA'),
+        );
     return StorageReady(database: database, activeProfile: profile);
   } on DatabaseKeyMissing {
     return const StorageUnavailable(StorageProblem.keyMissing);
@@ -67,8 +68,20 @@ Future<LocalStorageState> openLocalStorage({
     await database?.close();
     return const StorageUnavailable(StorageProblem.cannotOpen);
   } on Object {
-    // Details deliberately not surfaced (may contain paths); see logs later.
+    // Details deliberately not surfaced (may contain paths).
     await database?.close();
     return const StorageUnavailable(StorageProblem.unavailable);
   }
+}
+
+/// Moves an unreadable database aside so the app can start empty. Called
+/// only after the user confirmed; the old files stay on disk.
+Future<void> setAsideUnreadableStorage({Directory? directory, DatabaseKeyStore? keyStore, DateTime? now}) async {
+  final dir = directory ?? await getApplicationSupportDirectory();
+  final stamp = (now ?? DateTime.now()).toUtc().toIso8601String().replaceAll(RegExp('[:.]'), '-');
+  for (final suffix in ['', '-wal', '-shm']) {
+    final file = File('${dir.path}${Platform.pathSeparator}$databaseFileName$suffix');
+    if (await file.exists()) await file.rename('${file.path}.unreadable-$stamp');
+  }
+  await (keyStore ?? SecureDatabaseKeyStore()).delete();
 }

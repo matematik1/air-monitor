@@ -16,8 +16,7 @@ final class RequestThrottle {
   Duration? tryAcquire() {
     final now = _clock().toUtc();
     _accepted.removeWhere((t) => now.difference(t) >= const Duration(hours: 1));
-    final wait = _wait(now, const Duration(minutes: 1), perMinute) ??
-        _wait(now, const Duration(hours: 1), perHour);
+    final wait = _wait(now, const Duration(minutes: 1), perMinute) ?? _wait(now, const Duration(hours: 1), perHour);
     if (wait != null) return wait;
     _accepted.add(now);
     return null;

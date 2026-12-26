@@ -86,8 +86,7 @@ final class SellerLink {
 
   static final RegExp _ipv4 = RegExp(r'^\d{1,3}(\.\d{1,3}){3}$');
 
-  static bool _looksLikeIpLiteral(String host) =>
-      _ipv4.hasMatch(host) || host.contains(':') || host.startsWith('[');
+  static bool _looksLikeIpLiteral(String host) => _ipv4.hasMatch(host) || host.contains(':') || host.startsWith('[');
 
   @override
   bool operator ==(Object other) => other is SellerLink && other.uri == uri;

@@ -1,0 +1,145 @@
+import 'package:drift/drift.dart';
+
+import '../database/app_database.dart';
+
+/// Cloud form of one record. [data] holds only fields the other devices
+/// need; ids of local profiles, secrets and channel contacts are left out.
+final class SyncRecord {
+  const SyncRecord({required this.id, required this.data, required this.updatedAt, this.parentId, this.pinnedAt});
+
+  final String id;
+
+  /// Watch id of an observation.
+  final String? parentId;
+  final Map<String, dynamic> data;
+  final DateTime updatedAt;
+  final DateTime? pinnedAt;
+}
+
+/// Reads and writes records for the cloud mirror. Writes from the cloud are
+/// not queued again.
+final class SyncRepository {
+  SyncRepository(this._db);
+
+  final AppDatabase _db;
+
+  Future<SyncRecord?> watch(String profileId, String id) async {
+    final row = await (_db.select(
+      _db.watches,
+    )..where((w) => w.id.equals(id) & w.profileId.equals(profileId))).getSingleOrNull();
+    final rule = await (_db.select(_db.alertRules)..where((r) => r.watchId.equals(id))).getSingleOrNull();
+    if (row == null || rule == null) return null;
+    return SyncRecord(
+      id: id,
+      updatedAt: row.updatedAt.toUtc(),
+      data: {
+        'watch': row.toJson()
+          ..remove('profileId')
+          ..remove('lastErrorCode'),
+        'rule': rule.toJson(),
+      },
+    );
+  }
+
+  Future<SyncRecord?> observation(String profileId, String id) async {
+    final row = await (_db.select(
+      _db.priceObservations,
+    )..where((o) => o.id.equals(id) & o.profileId.equals(profileId))).getSingleOrNull();
+    if (row == null) return null;
+    return SyncRecord(
+      id: id,
+      parentId: row.watchId,
+      updatedAt: row.observedAt.toUtc(),
+      pinnedAt: row.pinnedAt?.toUtc(),
+      data: row.toJson()
+        ..remove('profileId')
+        ..remove('pinnedAt'),
+    );
+  }
+
+  Future<SyncRecord?> preferences(String profileId) async {
+    final row = await (_db.select(
+      _db.notificationPrefs,
+    )..where((p) => p.profileId.equals(profileId))).getSingleOrNull();
+    if (row == null) return null;
+    return SyncRecord(
+      id: profileId,
+      updatedAt: row.updatedAt.toUtc(),
+      data: row.toJson()
+        ..remove('profileId')
+        ..remove('updatedAt'),
+    );
+  }
+
+  /// Applies a watch from the cloud if it is newer (last writer wins).
+  /// Returns false when it was ignored or malformed.
+  Future<bool> applyWatch(String profileId, SyncRecord record) => _guard(
+    () => _db.transaction(() async {
+      final local = await (_db.select(_db.watches)..where((w) => w.id.equals(record.id))).getSingleOrNull();
+      if (local != null && local.profileId != profileId) return false;
+      if (local != null && !record.updatedAt.isAfter(local.updatedAt.toUtc())) return false;
+      final watch = WatchRow.fromJson({
+        ...record.data['watch'] as Map<String, dynamic>,
+        'id': record.id,
+        'profileId': profileId,
+        'lastErrorCode': local?.lastErrorCode,
+      }).copyWith(updatedAt: record.updatedAt);
+      final rule = AlertRuleRow.fromJson({...record.data['rule'] as Map<String, dynamic>, 'watchId': record.id});
+      await _db.into(_db.watches).insertOnConflictUpdate(watch);
+      await _db.into(_db.alertRules).insertOnConflictUpdate(rule);
+      return true;
+    }),
+  );
+
+  Future<bool> deleteWatch(String profileId, String id) async =>
+      await (_db.delete(_db.watches)..where((w) => w.id.equals(id) & w.profileId.equals(profileId))).go() == 1;
+
+  /// Observations never change except for the pin.
+  Future<bool> applyObservation(String profileId, SyncRecord record) => _guard(
+    () => _db.transaction(() async {
+      final watch = await (_db.select(
+        _db.watches,
+      )..where((w) => w.id.equals(record.parentId ?? '') & w.profileId.equals(profileId))).getSingleOrNull();
+      if (watch == null) return false;
+      final row = ObservationRow.fromJson({
+        ...record.data,
+        'id': record.id,
+        'watchId': watch.id,
+        'profileId': profileId,
+        'pinnedAt': record.pinnedAt?.millisecondsSinceEpoch,
+      });
+      await _db.into(_db.priceObservations).insertOnConflictUpdate(row);
+      return true;
+    }),
+  );
+
+  Future<bool> applyPreferences(String profileId, SyncRecord record) => _guard(() async {
+    final local = await (_db.select(
+      _db.notificationPrefs,
+    )..where((p) => p.profileId.equals(profileId))).getSingleOrNull();
+    if (local != null && !record.updatedAt.isAfter(local.updatedAt.toUtc())) return false;
+    await _db
+        .into(_db.notificationPrefs)
+        .insertOnConflictUpdate(
+          NotificationPrefsRow.fromJson({
+            ...record.data,
+            'profileId': profileId,
+            'updatedAt': record.updatedAt.millisecondsSinceEpoch,
+          }),
+        );
+    return true;
+  });
+
+  /// A record written by a newer or broken version must not stop the sync.
+  static Future<bool> _guard(Future<bool> Function() action) async {
+    try {
+      return await action();
+    } on TypeError {
+      return false;
+    } on ArgumentError {
+      return false;
+    } on FormatException {
+      return false;
+    }
+  }
+}

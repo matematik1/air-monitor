@@ -23,32 +23,33 @@ void main() {
   );
 
   Future<StoredWatch> newWatch(String profileId) async => ((await watches.create(
-        profileId: profileId,
-        criteria: criteria,
-        rule: AlertRule(),
-        today: TravelDate(2026, 12, 26),
-      )) as WatchCreated)
-          .watch;
+    profileId: profileId,
+    criteria: criteria,
+    rule: AlertRule(),
+    today: TravelDate(2026, 12, 26),
+  )) as WatchCreated).watch;
 
   AlertDecision decision(String watchId, {AlertKind kind = AlertKind.urgent, String key = 'k1'}) => AlertDecision(
-        kind: kind,
-        watchId: watchId,
-        fare: ObservedFare(
-          comparabilityKey: 'c',
-          dates: DateCombination(TravelDate(2027, 2, 10)),
-          total: Money.parse('50', Currency.eur),
-          observedAt: now,
-          dataKind: ProviderDataKind.live,
-        ),
-        idempotencyKey: key,
-      );
+    kind: kind,
+    watchId: watchId,
+    fare: ObservedFare(
+      comparabilityKey: 'c',
+      dates: DateCombination(TravelDate(2027, 2, 10)),
+      total: Money.parse('50', Currency.eur),
+      observedAt: now,
+      dataKind: ProviderDataKind.live,
+    ),
+    idempotencyKey: key,
+  );
 
   setUp(() async {
     now = DateTime.utc(2026, 12, 26, 10);
     dir = await Directory.systemTemp.createTemp('air_monitor_out_');
     db = await openEncryptedDatabase(File('${dir.path}${Platform.pathSeparator}t.db'), DatabaseKey.generate());
-    guest = await ProfileRepository(db, clock: () => now)
-        .createGuest(locale: 'uk', displayCurrency: DisplayCurrency.eur, market: MarketCode('UA'));
+    guest = await ProfileRepository(
+      db,
+      clock: () => now,
+    ).createGuest(locale: 'uk', displayCurrency: DisplayCurrency.eur, market: MarketCode('UA'));
     watches = WatchRepository(db, clock: () => now);
     outbox = DeliveryRepository(db, clock: () => now);
   });
@@ -58,29 +59,32 @@ void main() {
     await dir.delete(recursive: true);
   });
 
-  Future<String> observation(String watchId) async => (await db.into(db.priceObservations).insertReturning(
-        PriceObservationsCompanion.insert(
-          id: 'o-$watchId',
-          watchId: watchId,
-          profileId: guest.id,
-          providerId: 'aviasales',
-          dataKind: ProviderDataKind.live,
-          comparabilityKey: 'c',
-          outboundDate: '2027-02-10',
-          totalMinor: 5000,
-          currency: 'EUR',
-          passengerCount: 1,
-          completeness: PriceCompleteness.unknown,
-          nature: PriceNature.cachedObservation,
-          outboundStops: 0,
-          departureAt: now,
-          carriers: 'LO',
-          sellerName: 'Aviasales',
-          sellerUrl: 'https://www.aviasales.com/search/x',
-          observedAt: now,
-        ),
-      ))
-      .id;
+  Future<String> observation(String watchId) async =>
+      (await db
+              .into(db.priceObservations)
+              .insertReturning(
+                PriceObservationsCompanion.insert(
+                  id: 'o-$watchId',
+                  watchId: watchId,
+                  profileId: guest.id,
+                  providerId: 'aviasales',
+                  dataKind: ProviderDataKind.live,
+                  comparabilityKey: 'c',
+                  outboundDate: '2027-02-10',
+                  totalMinor: 5000,
+                  currency: 'EUR',
+                  passengerCount: 1,
+                  completeness: PriceCompleteness.unknown,
+                  nature: PriceNature.cachedObservation,
+                  outboundStops: 0,
+                  departureAt: now,
+                  carriers: 'LO',
+                  sellerName: 'Aviasales',
+                  sellerUrl: 'https://www.aviasales.com/search/x',
+                  observedAt: now,
+                ),
+              ))
+          .id;
 
   test('enqueue is idempotent per alert and channel', () async {
     final w = await newWatch(guest.id);
@@ -130,8 +134,7 @@ void main() {
     await newWatch(guest.id);
     expect(await queue.pending(guest.id), isEmpty);
 
-    final account =
-        await ProfileRepository(db, clock: () => now).ensureAccount(authUserId: 'user-1', template: guest);
+    final account = await ProfileRepository(db, clock: () => now).ensureAccount(authUserId: 'user-1', template: guest);
     final w = await newWatch(account.id);
     expect((await queue.pending(account.id)).single.operation, SyncOperation.upsert);
 

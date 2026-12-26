@@ -1,0 +1,3 @@
+# Copy to .dev.vars for local development. These values are fake and do not work.
+TRAVELPAYOUTS_TOKEN=FAKE-travelpayouts-token-for-local-dev
+RATE_LIMIT_SALT=FAKE-salt-replace-with-32-random-bytes

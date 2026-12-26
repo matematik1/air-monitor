@@ -52,6 +52,8 @@ void applyEncryption(Database db, String hexKey) {
     throw const DatabaseOpenFailure(DatabaseOpenProblem.wrongKeyOrCorrupt);
   }
 
+  // The app and the background worker may use the file at the same time.
+  db.execute('PRAGMA busy_timeout = 8000;');
   db.execute('PRAGMA foreign_keys = ON;');
   db.execute('PRAGMA journal_mode = WAL;');
   db.execute('PRAGMA secure_delete = ON;');
@@ -76,10 +78,7 @@ void ensureEncryptionAvailable() {
 /// personal data).
 QueryExecutor openEncryptedExecutor(File file, DatabaseKey key) {
   final hex = key.hex;
-  return NativeDatabase.createInBackground(
-    file,
-    setup: (db) => applyEncryption(db, hex),
-  );
+  return NativeDatabase.createInBackground(file, setup: (db) => applyEncryption(db, hex));
 }
 
 /// Opens and verifies the encrypted database, so key/library problems
@@ -99,7 +98,7 @@ Future<AppDatabase> openEncryptedDatabase(File file, DatabaseKey key) async {
 
 /// Extracts a [DatabaseOpenFailure] raised on drift's background isolate.
 DatabaseOpenFailure? databaseOpenFailureOf(Object error) => switch (error) {
-      DatabaseOpenFailure() => error,
-      DriftRemoteException(:final remoteCause) when remoteCause is DatabaseOpenFailure => remoteCause,
-      _ => null,
-    };
+  DatabaseOpenFailure() => error,
+  DriftRemoteException(:final remoteCause) when remoteCause is DatabaseOpenFailure => remoteCause,
+  _ => null,
+};

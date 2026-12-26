@@ -61,11 +61,8 @@ enum PinOutcome { pinned, alreadyPinned, limitReached, notFound }
 
 /// Price history (PLAN 2.9 storage side). All calls are profile-scoped.
 final class ObservationRepository {
-  ObservationRepository(
-    this._db, {
-    this.retention = const RetentionPolicy(),
-    DateTime Function()? clock,
-  }) : _clock = clock ?? DateTime.now;
+  ObservationRepository(this._db, {this.retention = const RetentionPolicy(), DateTime Function()? clock})
+    : _clock = clock ?? DateTime.now;
 
   final AppDatabase _db;
   final RetentionPolicy retention;
@@ -82,9 +79,9 @@ final class ObservationRepository {
           .map((rows) => rows.map(_map).toList());
 
   Future<StoredObservation?> find({required String profileId, required String observationId}) async {
-    final row = await (_db.select(_db.priceObservations)
-          ..where((o) => o.id.equals(observationId) & o.profileId.equals(profileId)))
-        .getSingleOrNull();
+    final row = await (_db.select(
+      _db.priceObservations,
+    )..where((o) => o.id.equals(observationId) & o.profileId.equals(profileId))).getSingleOrNull();
     return row == null ? null : _map(row);
   }
 
@@ -100,9 +97,9 @@ final class ObservationRepository {
     if (offer.isDemo) {
       throw ArgumentError('Demo offers must not be stored as observations');
     }
-    final owned = await (_db.select(_db.watches)
-          ..where((w) => w.id.equals(watchId) & w.profileId.equals(profileId)))
-        .getSingleOrNull();
+    final owned = await (_db.select(
+      _db.watches,
+    )..where((w) => w.id.equals(watchId) & w.profileId.equals(profileId))).getSingleOrNull();
     if (owned == null) return null;
 
     final key = ComparabilityKey.of(query, offer);
@@ -111,14 +108,17 @@ final class ObservationRepository {
 
     // A cached source returns the same finding on every check until someone
     // searches again; keep one row per finding.
-    final duplicate = await (_db.select(_db.priceObservations)
-          ..where((o) =>
-              o.watchId.equals(watchId) &
-              o.comparabilityKey.equals(key) &
-              o.observedAt.equals(offer.observedAt) &
-              o.totalMinor.equals(offer.price.total.minorUnits))
-          ..limit(1))
-        .getSingleOrNull();
+    final duplicate =
+        await (_db.select(_db.priceObservations)
+              ..where(
+                (o) =>
+                    o.watchId.equals(watchId) &
+                    o.comparabilityKey.equals(key) &
+                    o.observedAt.equals(offer.observedAt) &
+                    o.totalMinor.equals(offer.price.total.minorUnits),
+              )
+              ..limit(1))
+            .getSingleOrNull();
     if (duplicate != null) return duplicate.id;
 
     final carriers = <String>{
@@ -127,30 +127,34 @@ final class ObservationRepository {
         for (final s in inbound.segments) s.carrier,
     };
     final id = newId();
-    await _db.into(_db.priceObservations).insert(PriceObservationsCompanion.insert(
-          id: id,
-          watchId: watchId,
-          profileId: profileId,
-          providerId: offer.providerId,
-          dataKind: offer.dataKind,
-          comparabilityKey: key,
-          outboundDate: query.dates.outbound.toIso(),
-          inboundDate: Value(query.dates.inbound?.toIso()),
-          totalMinor: offer.price.total.minorUnits,
-          currency: offer.price.total.currency.code,
-          passengerCount: offer.price.passengerCount,
-          completeness: offer.price.completeness,
-          nature: offer.nature,
-          ageUncertaintyMinutes: Value(offer.ageUncertainty?.inMinutes),
-          isGroupEstimate: Value(offer.price.isGroupEstimate),
-          outboundStops: itinerary.outbound.stops,
-          inboundStops: Value(inbound?.stops),
-          departureAt: itinerary.outbound.departure.utc,
-          carriers: carriers.take(8).join(','),
-          sellerName: offer.seller.sellerName,
-          sellerUrl: offer.seller.uri.toString(),
-          observedAt: offer.observedAt,
-        ));
+    await _db
+        .into(_db.priceObservations)
+        .insert(
+          PriceObservationsCompanion.insert(
+            id: id,
+            watchId: watchId,
+            profileId: profileId,
+            providerId: offer.providerId,
+            dataKind: offer.dataKind,
+            comparabilityKey: key,
+            outboundDate: query.dates.outbound.toIso(),
+            inboundDate: Value(query.dates.inbound?.toIso()),
+            totalMinor: offer.price.total.minorUnits,
+            currency: offer.price.total.currency.code,
+            passengerCount: offer.price.passengerCount,
+            completeness: offer.price.completeness,
+            nature: offer.nature,
+            ageUncertaintyMinutes: Value(offer.ageUncertainty?.inMinutes),
+            isGroupEstimate: Value(offer.price.isGroupEstimate),
+            outboundStops: itinerary.outbound.stops,
+            inboundStops: Value(inbound?.stops),
+            departureAt: itinerary.outbound.departure.utc,
+            carriers: carriers.take(8).join(','),
+            sellerName: offer.seller.sellerName,
+            sellerUrl: offer.seller.uri.toString(),
+            observedAt: offer.observedAt,
+          ),
+        );
     await _queue.changed(SyncEntity.observation, id, profileId);
     return id;
   }
@@ -162,40 +166,40 @@ final class ObservationRepository {
     required String comparabilityKey,
     required DateTime before,
   }) async {
-    final row = await (_db.select(_db.priceObservations)
-          ..where((o) =>
-              o.profileId.equals(profileId) &
-              o.watchId.equals(watchId) &
-              o.comparabilityKey.equals(comparabilityKey) &
-              o.observedAt.isSmallerThanValue(before.toUtc()))
-          ..orderBy([(o) => OrderingTerm.desc(o.observedAt)])
-          ..limit(1))
-        .getSingleOrNull();
+    final row =
+        await (_db.select(_db.priceObservations)
+              ..where(
+                (o) =>
+                    o.profileId.equals(profileId) &
+                    o.watchId.equals(watchId) &
+                    o.comparabilityKey.equals(comparabilityKey) &
+                    o.observedAt.isSmallerThanValue(before.toUtc()),
+              )
+              ..orderBy([(o) => OrderingTerm.desc(o.observedAt)])
+              ..limit(1))
+            .getSingleOrNull();
     return row == null ? null : Money.ofMinor(row.totalMinor, Currency.parse(row.currency));
   }
 
-  Future<List<StoredObservation>> history({
-    required String profileId,
-    required String watchId,
-    int limit = 200,
-  }) async {
-    final rows = await (_db.select(_db.priceObservations)
-          ..where((o) => o.profileId.equals(profileId) & o.watchId.equals(watchId))
-          ..orderBy([(o) => OrderingTerm.desc(o.observedAt)])
-          ..limit(limit.clamp(1, 500)))
-        .get();
+  Future<List<StoredObservation>> history({required String profileId, required String watchId, int limit = 200}) async {
+    final rows =
+        await (_db.select(_db.priceObservations)
+              ..where((o) => o.profileId.equals(profileId) & o.watchId.equals(watchId))
+              ..orderBy([(o) => OrderingTerm.desc(o.observedAt)])
+              ..limit(limit.clamp(1, 500)))
+            .get();
     return rows.map(_map).toList();
   }
 
   Future<PinOutcome> pin({required String profileId, required String observationId}) {
     return _db.transaction(() async {
-      final target = await (_db.select(_db.priceObservations)
-            ..where((o) => o.id.equals(observationId) & o.profileId.equals(profileId)))
-          .getSingleOrNull();
+      final target = await (_db.select(
+        _db.priceObservations,
+      )..where((o) => o.id.equals(observationId) & o.profileId.equals(profileId))).getSingleOrNull();
       if (target == null) return PinOutcome.notFound;
-      final pinned = await (_db.select(_db.priceObservations)
-            ..where((o) => o.profileId.equals(profileId) & o.pinnedAt.isNotNull()))
-          .get();
+      final pinned = await (_db.select(
+        _db.priceObservations,
+      )..where((o) => o.profileId.equals(profileId) & o.pinnedAt.isNotNull())).get();
       final refusal = retention.checkPin(_retained(target), pinned.map(_retained));
       switch (refusal) {
         case PinRefusal.alreadyPinned:
@@ -203,8 +207,9 @@ final class ObservationRepository {
         case PinRefusal.limitReached:
           return PinOutcome.limitReached;
         case null:
-          await (_db.update(_db.priceObservations)..where((o) => o.id.equals(observationId)))
-              .write(PriceObservationsCompanion(pinnedAt: Value(_clock().toUtc())));
+          await (_db.update(_db.priceObservations)..where((o) => o.id.equals(observationId))).write(
+            PriceObservationsCompanion(pinnedAt: Value(_clock().toUtc())),
+          );
           await _queue.changed(SyncEntity.observation, observationId, profileId);
           return PinOutcome.pinned;
       }
@@ -212,9 +217,10 @@ final class ObservationRepository {
   }
 
   Future<bool> unpin({required String profileId, required String observationId}) async {
-    final updated = await (_db.update(_db.priceObservations)
-          ..where((o) => o.id.equals(observationId) & o.profileId.equals(profileId)))
-        .write(const PriceObservationsCompanion(pinnedAt: Value(null)));
+    final updated =
+        await (_db.update(_db.priceObservations)
+              ..where((o) => o.id.equals(observationId) & o.profileId.equals(profileId)))
+            .write(const PriceObservationsCompanion(pinnedAt: Value(null)));
     if (updated == 1) await _queue.changed(SyncEntity.observation, observationId, profileId);
     return updated == 1;
   }
@@ -225,27 +231,24 @@ final class ObservationRepository {
     final now = _clock().toUtc();
     final cutoff = now.subtract(retention.retention);
     return _db.transaction(() async {
-      final candidates = await (_db.select(_db.priceObservations)
-            ..where((o) => o.observedAt.isSmallerThanValue(cutoff) | o.pinnedAt.isNotNull()))
-          .get();
+      final candidates = await (_db.select(
+        _db.priceObservations,
+      )..where((o) => o.observedAt.isSmallerThanValue(cutoff) | o.pinnedAt.isNotNull())).get();
       final plan = retention.plan(candidates.map(_retained), now: now);
       if (plan.deleteIds.isNotEmpty) {
         await (_db.delete(_db.priceObservations)..where((o) => o.id.isIn(plan.deleteIds))).go();
       }
       if (plan.unpinIds.isNotEmpty) {
-        await (_db.update(_db.priceObservations)..where((o) => o.id.isIn(plan.unpinIds)))
-            .write(const PriceObservationsCompanion(pinnedAt: Value(null)));
+        await (_db.update(
+          _db.priceObservations,
+        )..where((o) => o.id.isIn(plan.unpinIds))).write(const PriceObservationsCompanion(pinnedAt: Value(null)));
       }
       return plan;
     });
   }
 
-  static RetainedObservation _retained(ObservationRow row) => RetainedObservation(
-        id: row.id,
-        profileId: row.profileId,
-        observedAt: row.observedAt,
-        pinnedAt: row.pinnedAt,
-      );
+  static RetainedObservation _retained(ObservationRow row) =>
+      RetainedObservation(id: row.id, profileId: row.profileId, observedAt: row.observedAt, pinnedAt: row.pinnedAt);
 
   static StoredObservation _map(ObservationRow row) {
     final inbound = row.inboundDate;
@@ -255,10 +258,7 @@ final class ObservationRepository {
       providerId: row.providerId,
       dataKind: row.dataKind,
       comparabilityKey: row.comparabilityKey,
-      dates: DateCombination(
-        TravelDate.parse(row.outboundDate),
-        inbound == null ? null : TravelDate.parse(inbound),
-      ),
+      dates: DateCombination(TravelDate.parse(row.outboundDate), inbound == null ? null : TravelDate.parse(inbound)),
       total: Money.ofMinor(row.totalMinor, Currency.parse(row.currency)),
       passengerCount: row.passengerCount,
       completeness: row.completeness,

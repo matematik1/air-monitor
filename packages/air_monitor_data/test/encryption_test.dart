@@ -32,12 +32,11 @@ void main() {
 
   Future<void> writeSecret(DatabaseKey key) async {
     final db = AppDatabase(openEncryptedExecutor(file, key));
-    await db.into(db.airports).insert(AirportsCompanion.insert(
-          iata: 'KBP',
-          countryCode: 'UA',
-          nameEn: 'SECRET-MARKER Boryspil',
-          cityEn: 'Kyiv',
-        ));
+    await db
+        .into(db.airports)
+        .insert(
+          AirportsCompanion.insert(iata: 'KBP', countryCode: 'UA', nameEn: 'SECRET-MARKER Boryspil', cityEn: 'Kyiv'),
+        );
     await db.close();
   }
 
@@ -88,10 +87,7 @@ void main() {
     expect(await obtainDatabaseKey(store, databaseExists: true), key);
 
     await store.delete();
-    expect(
-      () => obtainDatabaseKey(store, databaseExists: true),
-      throwsA(isA<DatabaseKeyMissing>()),
-    );
+    expect(() => obtainDatabaseKey(store, databaseExists: true), throwsA(isA<DatabaseKeyMissing>()));
   });
 
   test('key is redacted in toString and validated', () {

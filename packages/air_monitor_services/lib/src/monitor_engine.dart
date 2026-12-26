@@ -5,12 +5,7 @@ import 'exchange_rate_service.dart';
 import 'search_service.dart';
 
 final class WatchCheckResult {
-  const WatchCheckResult({
-    required this.watchId,
-    required this.recorded,
-    required this.alert,
-    required this.error,
-  });
+  const WatchCheckResult({required this.watchId, required this.recorded, required this.alert, required this.error});
 
   final String watchId;
   final int recorded;
@@ -83,10 +78,7 @@ final class MonitorEngine {
 
   /// Stores a price the user saw on the seller's site and applies the same
   /// alert rules to it.
-  Future<WatchCheckResult?> addManualPrice({
-    required StoredWatch watch,
-    required FoundFare fare,
-  }) async {
+  Future<WatchCheckResult?> addManualPrice({required StoredWatch watch, required FoundFare fare}) async {
     if (fare.offer.dataKind != ProviderDataKind.manual) throw ArgumentError('Not a manual price');
     return _process(watch, [fare], error: null);
   }

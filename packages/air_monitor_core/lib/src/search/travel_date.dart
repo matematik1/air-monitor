@@ -15,8 +15,7 @@ final class TravelDate implements Comparable<TravelDate> {
   }
 
   /// The calendar date of [dateTime] as seen in its own zone.
-  factory TravelDate.fromDateTime(DateTime dateTime) =>
-      TravelDate(dateTime.year, dateTime.month, dateTime.day);
+  factory TravelDate.fromDateTime(DateTime dateTime) => TravelDate(dateTime.year, dateTime.month, dateTime.day);
 
   static final RegExp _isoPattern = RegExp(r'^(\d{4})-(\d{2})-(\d{2})$');
 
@@ -41,12 +40,10 @@ final class TravelDate implements Comparable<TravelDate> {
 
   DateTime get _utcMidnight => DateTime.utc(year, month, day);
 
-  TravelDate addDays(int days) =>
-      TravelDate.fromDateTime(_utcMidnight.add(Duration(days: days)));
+  TravelDate addDays(int days) => TravelDate.fromDateTime(_utcMidnight.add(Duration(days: days)));
 
   /// Whole days from this date to [other] (negative if [other] is earlier).
-  int daysUntil(TravelDate other) =>
-      other._utcMidnight.difference(_utcMidnight).inDays;
+  int daysUntil(TravelDate other) => other._utcMidnight.difference(_utcMidnight).inDays;
 
   bool isBefore(TravelDate other) => compareTo(other) < 0;
   bool isAfter(TravelDate other) => compareTo(other) > 0;
@@ -60,10 +57,7 @@ final class TravelDate implements Comparable<TravelDate> {
 
   @override
   bool operator ==(Object other) =>
-      other is TravelDate &&
-      other.year == year &&
-      other.month == month &&
-      other.day == day;
+      other is TravelDate && other.year == year && other.month == month && other.day == day;
 
   @override
   int get hashCode => Object.hash(year, month, day);

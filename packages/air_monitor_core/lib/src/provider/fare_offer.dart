@@ -8,8 +8,7 @@ import 'seller_link.dart';
 /// are shown correctly and durations are computed from UTC, not by
 /// subtracting two different local clocks.
 final class ScheduledTime {
-  ScheduledTime({required DateTime utc, required this.utcOffsetMinutes})
-      : utc = utc.toUtc() {
+  ScheduledTime({required DateTime utc, required this.utcOffsetMinutes}) : utc = utc.toUtc() {
     if (utcOffsetMinutes < -12 * 60 || utcOffsetMinutes > 14 * 60) {
       throw ArgumentError.value(utcOffsetMinutes, 'utcOffsetMinutes');
     }
@@ -102,8 +101,7 @@ final class Leg {
   ScheduledTime get arrival => segments.last.arrival;
   Duration get duration => arrival.utc.difference(departure.utc);
 
-  String get signature =>
-      segments.map((s) => s.signature).join(',') + (isSummary && stops > 0 ? '+$stops' : '');
+  String get signature => segments.map((s) => s.signature).join(',') + (isSummary && stops > 0 ? '+$stops' : '');
 }
 
 final class Itinerary {

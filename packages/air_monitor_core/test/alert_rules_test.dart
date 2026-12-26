@@ -9,7 +9,8 @@ const evaluator = AlertEvaluator();
 
 Money eur(String v) => Money.parse(v, Currency.eur);
 
-ObservedFare fare(String total, {DateCombination? dates, ProviderDataKind kind = ProviderDataKind.live}) => ObservedFare(
+ObservedFare fare(String total, {DateCombination? dates, ProviderDataKind kind = ProviderDataKind.live}) =>
+    ObservedFare(
       comparabilityKey: 'key-${(dates ?? DateCombination(out, back)).signature}',
       dates: dates ?? DateCombination(out, back),
       total: eur(total),

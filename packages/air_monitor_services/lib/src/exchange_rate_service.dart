@@ -7,8 +7,8 @@ import 'restricted_http.dart';
 /// and used only while fresh enough (core `isUsableOn`).
 final class ExchangeRateService {
   ExchangeRateService(this._repository, {RestrictedHttp? http, DateTime Function()? clock})
-      : _http = http ?? RestrictedHttp(allowedHosts: const {host}),
-        _clock = clock ?? DateTime.now;
+    : _http = http ?? RestrictedHttp(allowedHosts: const {host}),
+      _clock = clock ?? DateTime.now;
 
   static const String host = 'bank.gov.ua';
 
@@ -28,10 +28,12 @@ final class ExchangeRateService {
       return stored;
     }
     try {
-      final response = await _http.getJson(Uri.https(host, '/NBUStatService/v1/statdirectory/exchange', {
-        'date': today.toIso().replaceAll('-', ''),
-        'json': '',
-      }));
+      final response = await _http.getJson(
+        Uri.https(host, '/NBUStatService/v1/statdirectory/exchange', {
+          'date': today.toIso().replaceAll('-', ''),
+          'json': '',
+        }),
+      );
       if (response.status != 200) return _usable(stored, today);
       final fresh = NbuRatesParser.parse(response.body, fetchedAt: now.toUtc());
       await _repository.save(fresh);

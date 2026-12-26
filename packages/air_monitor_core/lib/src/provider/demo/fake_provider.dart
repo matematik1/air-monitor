@@ -159,7 +159,8 @@ final class FakeProvider implements FlightSearchProvider {
     required int flight,
   }) {
     const offsetMinutes = 60;
-    final departureUtc = DateTime.utc(date.year, date.month, date.day, hour).subtract(const Duration(minutes: offsetMinutes));
+    final departureUtc =
+        DateTime.utc(date.year, date.month, date.day, hour).subtract(const Duration(minutes: offsetMinutes));
     final arrivalUtc = departureUtc.add(Duration(minutes: 70 + flight % 7 * 15));
     return Leg([
       Segment(

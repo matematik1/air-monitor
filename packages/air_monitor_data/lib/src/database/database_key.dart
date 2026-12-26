@@ -60,10 +60,7 @@ final class DatabaseKeyMissing implements Exception {
 }
 
 /// Returns the stored key, or creates and stores one for a new database.
-Future<DatabaseKey> obtainDatabaseKey(
-  DatabaseKeyStore store, {
-  required bool databaseExists,
-}) async {
+Future<DatabaseKey> obtainDatabaseKey(DatabaseKeyStore store, {required bool databaseExists}) async {
   final existing = await store.read();
   if (existing != null) return existing;
   if (databaseExists) throw const DatabaseKeyMissing();

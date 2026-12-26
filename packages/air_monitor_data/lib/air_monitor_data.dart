@@ -14,4 +14,5 @@ export 'src/repositories/observation_repository.dart';
 export 'src/repositories/preferences_repository.dart';
 export 'src/repositories/profile_repository.dart';
 export 'src/repositories/sync_queue_repository.dart';
+export 'src/repositories/sync_repository.dart';
 export 'src/repositories/watch_repository.dart';

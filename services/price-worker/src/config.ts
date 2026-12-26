@@ -1,0 +1,52 @@
+export interface Env {
+  DB: D1Database;
+  /** Secret. Absent until `wrangler secret put` has been run. */
+  TRAVELPAYOUTS_TOKEN?: string;
+  /** Secret. Absent until `wrangler secret put` has been run. */
+  RATE_LIMIT_SALT?: string;
+  UPSTREAM_DAILY_CAP?: number | string;
+}
+
+/** Replaceable side effects; production uses `defaultDeps`. */
+export interface Deps {
+  fetch: (url: string, init: RequestInit) => Promise<Response>;
+  now: () => number;
+  sleep: (ms: number) => Promise<void>;
+  apiOrigin: string;
+  upstreamTimeoutMs: number;
+}
+
+export const defaultDeps: Deps = {
+  fetch: (url, init) => fetch(url, init),
+  now: () => Date.now(),
+  sleep: (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
+  apiOrigin: "https://api.travelpayouts.com",
+  upstreamTimeoutMs: 12_000,
+};
+
+export const HOUR_MS = 3_600_000;
+export const DAY_MS = 24 * HOUR_MS;
+
+export const CACHE_TTL_MS = 3 * HOUR_MS;
+/** Upstream serves fares that travellers found within the last 48 hours. */
+export const MAX_AGE_HOURS = 48;
+
+export const CLIENT_HOURLY_LIMIT = 60;
+export const CLIENT_DAILY_LIMIT = 400;
+
+export const DEFAULT_UPSTREAM_DAILY_CAP = 5000;
+export const UPSTREAM_CALLS_PER_SEARCH = 2;
+export const MAX_UPSTREAM_BODY_BYTES = 1_048_576;
+export const MAX_FARES = 30;
+
+/** Longer than the upstream timeout, so a lease outlives the call it protects. */
+export const LEASE_MS = 15_000;
+export const LEASE_POLL_MS = 1_000;
+export const LEASE_MAX_POLLS = 10;
+
+export const MIN_SALT_LENGTH = 16;
+
+export function upstreamDailyCap(env: Env): number {
+  const cap = Number(env.UPSTREAM_DAILY_CAP ?? DEFAULT_UPSTREAM_DAILY_CAP);
+  return Number.isSafeInteger(cap) && cap >= 0 ? cap : DEFAULT_UPSTREAM_DAILY_CAP;
+}

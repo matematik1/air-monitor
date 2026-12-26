@@ -133,10 +133,7 @@ final class Money implements Comparable<Money> {
   }
 
   @override
-  bool operator ==(Object other) =>
-      other is Money &&
-      other.minorUnits == minorUnits &&
-      other.currency == currency;
+  bool operator ==(Object other) => other is Money && other.minorUnits == minorUnits && other.currency == currency;
 
   @override
   int get hashCode => Object.hash(minorUnits, currency);

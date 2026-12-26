@@ -17,8 +17,8 @@ final class ScriptedSource implements FlightSearchProvider {
   final List<String> asked = [];
 
   @override
-  final ProviderDescriptor descriptor =
-      AviasalesProvider(baseUrl: Uri.parse('https://prices.example.workers.dev')).descriptor;
+  final ProviderDescriptor descriptor = AviasalesProvider(baseUrl: Uri.parse('https://prices.example.workers.dev'))
+      .descriptor;
 
   @override
   Future<SearchOutcome> search(ProviderQuery query) async {
@@ -26,14 +26,16 @@ final class ScriptedSource implements FlightSearchProvider {
     final code = failure;
     if (code != null) return SearchFailure(descriptor.id, query, ProviderError(code));
     final price = prices[query.dates.signature];
-    return SearchSuccess(SearchBatch(
-      providerId: descriptor.id,
-      dataKind: ProviderDataKind.live,
-      query: query,
-      requestedAt: clock(),
-      receivedAt: clock(),
-      offers: [if (price != null) _offer(query, price)],
-    ));
+    return SearchSuccess(
+      SearchBatch(
+        providerId: descriptor.id,
+        dataKind: ProviderDataKind.live,
+        query: query,
+        requestedAt: clock(),
+        receivedAt: clock(),
+        offers: [if (price != null) _offer(query, price)],
+      ),
+    );
   }
 
   FareOffer _offer(ProviderQuery q, String price) {
@@ -64,8 +66,11 @@ final class ScriptedSource implements FlightSearchProvider {
       ),
       price: FarePrice(total: Money.parse(price, Currency.eur), passengerCount: 1),
       conditions: const FareConditions(cabin: CabinClass.economy),
-      seller: SellerLink.parse('https://www.aviasales.com/search/x',
-          sellerName: 'Aviasales', allowedHosts: descriptor.sellerHosts),
+      seller: SellerLink.parse(
+        'https://www.aviasales.com/search/x',
+        sellerName: 'Aviasales',
+        allowedHosts: descriptor.sellerHosts,
+      ),
       observedAt: clock().subtract(const Duration(hours: 2)),
     );
   }
@@ -84,8 +89,10 @@ void main() {
     DateTime clock() => now;
     dir = await Directory.systemTemp.createTemp('air_monitor_mon_');
     db = await openEncryptedDatabase(File('${dir.path}${Platform.pathSeparator}t.db'), DatabaseKey.generate());
-    profile = await ProfileRepository(db, clock: clock)
-        .createGuest(locale: 'uk', displayCurrency: DisplayCurrency.eur, market: MarketCode('UA'));
+    profile = await ProfileRepository(
+      db,
+      clock: clock,
+    ).createGuest(locale: 'uk', displayCurrency: DisplayCurrency.eur, market: MarketCode('UA'));
     source = ScriptedSource(clock);
     engine = MonitorEngine(
       watches: WatchRepository(db, clock: clock),
@@ -115,23 +122,21 @@ void main() {
     String? max,
     DisplayCurrency currency = DisplayCurrency.eur,
     int flex = 0,
-  }) async =>
-      (await engine.watches.create(
-        profileId: profile.id,
-        criteria: SearchCriteria(
-          origin: PlaceCode.airport('KRK'),
-          destination: PlaceCode.airport('BCN'),
-          tripType: roundTrip ? TripType.roundTrip : TripType.oneWay,
-          outbound: DateWindow(TravelDate(2027, 2, 10), flexDays: flex),
-          inbound: roundTrip ? DateWindow(TravelDate(2027, 2, 17)) : null,
-          passengers: Passengers(adults: 1),
-          market: MarketCode('UA'),
-          displayCurrency: currency,
-        ),
-        rule: AlertRule(urgentMaxTotal: max == null ? null : Money.parse(max, currency.currency)),
-        today: TravelDate(2026, 12, 26),
-      ) as WatchCreated)
-          .watch;
+  }) async => (await engine.watches.create(
+    profileId: profile.id,
+    criteria: SearchCriteria(
+      origin: PlaceCode.airport('KRK'),
+      destination: PlaceCode.airport('BCN'),
+      tripType: roundTrip ? TripType.roundTrip : TripType.oneWay,
+      outbound: DateWindow(TravelDate(2027, 2, 10), flexDays: flex),
+      inbound: roundTrip ? DateWindow(TravelDate(2027, 2, 17)) : null,
+      passengers: Passengers(adults: 1),
+      market: MarketCode('UA'),
+      displayCurrency: currency,
+    ),
+    rule: AlertRule(urgentMaxTotal: max == null ? null : Money.parse(max, currency.currency)),
+    today: TravelDate(2026, 12, 26),
+  ) as WatchCreated).watch;
 
   Future<WatchCheckResult> nextDay() async {
     now = now.add(const Duration(days: 1));
@@ -175,12 +180,7 @@ void main() {
 
   test('a flexible window sends one message for all cheap dates', () async {
     await newWatch(max: '60', flex: 2);
-    source.prices = {
-      '2027-02-08': '55.00',
-      '2027-02-09': '41.00',
-      '2027-02-10': '58.00',
-      '2027-02-11': '70.00',
-    };
+    source.prices = {'2027-02-08': '55.00', '2027-02-09': '41.00', '2027-02-10': '58.00', '2027-02-11': '70.00'};
     expect((await engine.runDue()).single.alert, AlertKind.urgent);
     final sent = (await engine.deliveries.due()).single;
     expect(sent.extraDates, 2);
@@ -190,10 +190,7 @@ void main() {
 
   test('round trip looks one day around and reports a cheaper neighbour', () async {
     await newWatch(roundTrip: true, max: '100');
-    source.prices = {
-      '2027-02-10/2027-02-17': '120.00',
-      '2027-02-11/2027-02-17': '90.00',
-    };
+    source.prices = {'2027-02-10/2027-02-17': '120.00', '2027-02-11/2027-02-17': '90.00'};
     final result = (await engine.runDue()).single;
     expect(source.asked, hasLength(9));
     expect(result.alert, AlertKind.alternativeDate);

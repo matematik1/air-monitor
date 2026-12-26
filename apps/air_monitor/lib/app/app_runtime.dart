@@ -1,0 +1,51 @@
+import 'dart:async';
+import 'dart:ui';
+
+import 'package:air_monitor_data/air_monitor_data.dart';
+
+import '../infrastructure/account/account_service.dart';
+import '../infrastructure/notifications/alert_dispatcher.dart';
+import '../infrastructure/notifications/local_notifier.dart';
+import '../infrastructure/storage/local_storage.dart';
+import 'app_controller.dart';
+import 'app_services.dart';
+
+sealed class AppRuntime {
+  const AppRuntime();
+
+  /// Builds everything the app or the background worker needs.
+  static Future<AppRuntime> start({bool background = false, void Function(String watchId)? onOpenWatch}) async {
+    final storage = await openLocalStorage(locale: PlatformDispatcher.instance.locale.languageCode);
+    if (storage is! StorageReady) return RuntimeBlocked((storage as StorageUnavailable).problem);
+    final services = AppServices(database: storage.database, airports: await AppServices.loadAirports());
+    final notifier = await LocalNotifier.start(onOpen: onOpenWatch);
+    final account = await AccountService.start();
+    final controller = AppController(
+      services: services,
+      profile: storage.activeProfile,
+      dispatcher: AlertDispatcher(services, {NotificationChannel.system: ?notifier}),
+      account: account,
+      notifier: notifier,
+    );
+    if (!background) controller.listenToAccount();
+    return RuntimeReady(controller);
+  }
+}
+
+final class RuntimeReady extends AppRuntime {
+  const RuntimeReady(this.controller);
+
+  final AppController controller;
+
+  Future<void> close() async {
+    controller.dispose();
+    await controller.services.database.close();
+  }
+}
+
+/// Local data cannot be opened; the app explains why instead of guessing.
+final class RuntimeBlocked extends AppRuntime {
+  const RuntimeBlocked(this.problem);
+
+  final StorageProblem problem;
+}

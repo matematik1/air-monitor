@@ -9,33 +9,33 @@ var clockNow = DateTime.utc(2026, 12, 2, 10);
 DateTime clock() => clockNow;
 
 SearchCriteria criteria({String destination = 'WAW'}) => SearchCriteria(
-      origin: PlaceCode.airport('KRK'),
-      destination: PlaceCode.airport(destination),
-      tripType: TripType.roundTrip,
-      outbound: DateWindow(TravelDate(2026, 12, 20)),
-      inbound: DateWindow(TravelDate(2026, 12, 27), flexDays: 1),
-      passengers: Passengers(adults: 2, childAges: [7, 1]),
-      market: MarketCode('UA'),
-      displayCurrency: DisplayCurrency.eur,
-    );
+  origin: PlaceCode.airport('KRK'),
+  destination: PlaceCode.airport(destination),
+  tripType: TripType.roundTrip,
+  outbound: DateWindow(TravelDate(2026, 12, 20)),
+  inbound: DateWindow(TravelDate(2026, 12, 27), flexDays: 1),
+  passengers: Passengers(adults: 2, childAges: [7, 1]),
+  market: MarketCode('UA'),
+  displayCurrency: DisplayCurrency.eur,
+);
 
 ProviderQuery query(SearchCriteria c) => ProviderQuery(
-      criteria: c,
-      dates: DateCombination(TravelDate(2026, 12, 20), TravelDate(2026, 12, 27)),
-      requestId: 'r1',
-    );
+  criteria: c,
+  dates: DateCombination(TravelDate(2026, 12, 20), TravelDate(2026, 12, 27)),
+  requestId: 'r1',
+);
 
 FareOffer offer({String total = '420.00', DateTime? observedAt}) {
   Leg leg(String from, String to, DateTime dep) => Leg([
-        Segment(
-          carrier: 'LO',
-          flightNumber: '512',
-          from: from,
-          to: to,
-          departure: ScheduledTime(utc: dep, utcOffsetMinutes: 60),
-          arrival: ScheduledTime(utc: dep.add(const Duration(hours: 1)), utcOffsetMinutes: 60),
-        ),
-      ]);
+    Segment(
+      carrier: 'LO',
+      flightNumber: '512',
+      from: from,
+      to: to,
+      departure: ScheduledTime(utc: dep, utcOffsetMinutes: 60),
+      arrival: ScheduledTime(utc: dep.add(const Duration(hours: 1)), utcOffsetMinutes: 60),
+    ),
+  ]);
   return FareOffer(
     providerId: 'liveprov',
     dataKind: ProviderDataKind.live,
@@ -86,8 +86,16 @@ void main() {
 
   group('profiles', () {
     test('ensureGuest is idempotent', () async {
-      final a = await profiles.ensureGuest(locale: 'en', displayCurrency: DisplayCurrency.uah, market: MarketCode('UA'));
-      final b = await profiles.ensureGuest(locale: 'en', displayCurrency: DisplayCurrency.uah, market: MarketCode('UA'));
+      final a = await profiles.ensureGuest(
+        locale: 'en',
+        displayCurrency: DisplayCurrency.uah,
+        market: MarketCode('UA'),
+      );
+      final b = await profiles.ensureGuest(
+        locale: 'en',
+        displayCurrency: DisplayCurrency.uah,
+        market: MarketCode('UA'),
+      );
       expect(a.id, b.id);
       expect((await profiles.list()), hasLength(1));
     });
@@ -199,7 +207,10 @@ void main() {
       final p = await guest();
       final other = await guest();
       final w = await watchFor(p);
-      expect(await observations.record(profileId: other.id, watchId: w.id, query: query(w.criteria), offer: offer()), isNull);
+      expect(
+        await observations.record(profileId: other.id, watchId: w.id, query: query(w.criteria), offer: offer()),
+        isNull,
+      );
 
       final demo = FakeOfferFactory.demo();
       expect(
@@ -213,7 +224,14 @@ void main() {
       final w = await watchFor(p);
       final ids = <String>[];
       for (var i = 0; i < 4; i++) {
-        ids.add((await observations.record(profileId: p.id, watchId: w.id, query: query(w.criteria), offer: offer(observedAt: clockNow.subtract(Duration(hours: i)))))!);
+        ids.add(
+          (await observations.record(
+            profileId: p.id,
+            watchId: w.id,
+            query: query(w.criteria),
+            offer: offer(observedAt: clockNow.subtract(Duration(hours: i))),
+          ))!,
+        );
       }
       for (var i = 0; i < 3; i++) {
         expect(await observations.pin(profileId: p.id, observationId: ids[i]), PinOutcome.pinned);

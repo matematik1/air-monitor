@@ -12,12 +12,7 @@ final class FoundFare {
 
 /// State of a running or finished search.
 final class SearchProgress {
-  const SearchProgress({
-    required this.completed,
-    required this.total,
-    required this.fares,
-    required this.errors,
-  });
+  const SearchProgress({required this.completed, required this.total, required this.fares, required this.errors});
 
   final int completed;
   final int total;
@@ -56,22 +51,20 @@ final class SearchService {
     void emit() {
       if (cancelled) return;
       fares.sort(_byPrice);
-      controller.add(SearchProgress(
-        completed: completed,
-        total: jobs.length,
-        fares: List.unmodifiable(fares),
-        errors: Map.unmodifiable(errors),
-      ));
+      controller.add(
+        SearchProgress(
+          completed: completed,
+          total: jobs.length,
+          fares: List.unmodifiable(fares),
+          errors: Map.unmodifiable(errors),
+        ),
+      );
     }
 
     Future<void> worker() async {
       while (next < jobs.length && !cancelled) {
         final (provider, combination) = jobs[next++];
-        final query = ProviderQuery(
-          criteria: criteria,
-          dates: combination,
-          requestId: 's${++_sequence}',
-        );
+        final query = ProviderQuery(criteria: criteria, dates: combination, requestId: 's${++_sequence}');
         final outcome = await registry.search(provider, query, now: _clock());
         completed++;
         switch (outcome) {

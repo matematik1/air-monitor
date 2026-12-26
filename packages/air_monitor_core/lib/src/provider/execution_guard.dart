@@ -244,8 +244,7 @@ final class GuardedProvider implements FlightSearchProvider {
     }
   }
 
-  SearchFailure _failure(ProviderQuery query, ProviderError error) =>
-      SearchFailure(descriptor.id, query, error);
+  SearchFailure _failure(ProviderQuery query, ProviderError error) => SearchFailure(descriptor.id, query, error);
 
   static String utcDay(DateTime instant) => instant.toUtc().toIso8601String().substring(0, 10);
 }

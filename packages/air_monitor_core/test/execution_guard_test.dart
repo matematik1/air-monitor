@@ -123,11 +123,12 @@ void main() {
 
   test('times out a hanging adapter', () async {
     final inner = Scripted((n, q) => Completer<SearchOutcome>().future);
-    final g = guard(inner, limits: const ExecutionLimits(
-      minInterval: Duration.zero,
-      timeout: Duration(milliseconds: 20),
-      maxAttempts: 1,
-    ));
+    final g = guard(inner,
+        limits: const ExecutionLimits(
+          minInterval: Duration.zero,
+          timeout: Duration(milliseconds: 20),
+          maxAttempts: 1,
+        ));
     expect((await g.search(query) as SearchFailure).error.code, ProviderErrorCode.timeout);
   });
 

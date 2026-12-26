@@ -5,12 +5,13 @@ import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 /// Windows Credential Manager + AES-GCM file (flutter_secure_storage).
 final class SecureDatabaseKeyStore implements DatabaseKeyStore {
   SecureDatabaseKeyStore([FlutterSecureStorage? storage])
-      : _storage = storage ??
-            const FlutterSecureStorage(
-              // Never wipe silently: a lost key must surface as
-              // DatabaseKeyMissing so the user decides about a reset.
-              aOptions: AndroidOptions(resetOnError: false),
-            );
+    : _storage =
+          storage ??
+          const FlutterSecureStorage(
+            // Never wipe silently: a lost key must surface as
+            // DatabaseKeyMissing so the user decides about a reset.
+            aOptions: AndroidOptions(resetOnError: false),
+          );
 
   static const String _entry = 'air_monitor.database_key.v1';
 

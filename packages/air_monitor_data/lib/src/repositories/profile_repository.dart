@@ -4,6 +4,7 @@ import 'package:drift/drift.dart';
 import '../database/app_database.dart';
 import '../database/enums.dart';
 import 'ids.dart';
+import 'sync_queue_repository.dart';
 
 final class StoredProfile {
   const StoredProfile({
@@ -51,16 +52,20 @@ final class ProfileRepository {
     }
     final now = _clock().toUtc();
     final id = newId();
-    await _db.into(_db.profiles).insert(ProfilesCompanion.insert(
-          id: id,
-          kind: ProfileKind.guest,
-          displayName: Value(name),
-          locale: locale,
-          displayCurrency: displayCurrency.currency.code,
-          market: market.code,
-          createdAt: now,
-          updatedAt: now,
-        ));
+    await _db
+        .into(_db.profiles)
+        .insert(
+          ProfilesCompanion.insert(
+            id: id,
+            kind: ProfileKind.guest,
+            displayName: Value(name),
+            locale: locale,
+            displayCurrency: displayCurrency.currency.code,
+            market: market.code,
+            createdAt: now,
+            updatedAt: now,
+          ),
+        );
     return (await find(id))!;
   }
 
@@ -70,11 +75,12 @@ final class ProfileRepository {
     required DisplayCurrency displayCurrency,
     required MarketCode market,
   }) async {
-    final existing = await (_db.select(_db.profiles)
-          ..where((p) => p.kind.equalsValue(ProfileKind.guest))
-          ..orderBy([(p) => OrderingTerm.asc(p.createdAt)])
-          ..limit(1))
-        .getSingleOrNull();
+    final existing =
+        await (_db.select(_db.profiles)
+              ..where((p) => p.kind.equalsValue(ProfileKind.guest))
+              ..orderBy([(p) => OrderingTerm.asc(p.createdAt)])
+              ..limit(1))
+            .getSingleOrNull();
     if (existing != null) return _map(existing);
     return createGuest(locale: locale, displayCurrency: displayCurrency, market: market);
   }
@@ -83,44 +89,70 @@ final class ProfileRepository {
   /// use with the settings of [template].
   Future<StoredProfile> ensureAccount({required String authUserId, required StoredProfile template}) =>
       _db.transaction(() async {
-        final existing =
-            await (_db.select(_db.profiles)..where((p) => p.authUserId.equals(authUserId))).getSingleOrNull();
+        final existing = await (_db.select(
+          _db.profiles,
+        )..where((p) => p.authUserId.equals(authUserId))).getSingleOrNull();
         if (existing != null) return _map(existing);
         final now = _clock().toUtc();
         final id = newId();
-        await _db.into(_db.profiles).insert(ProfilesCompanion.insert(
-              id: id,
-              kind: ProfileKind.account,
-              authUserId: Value(authUserId),
-              locale: template.locale,
-              displayCurrency: template.displayCurrency.currency.code,
-              market: template.market.code,
-              createdAt: now,
-              updatedAt: now,
-            ));
+        await _db
+            .into(_db.profiles)
+            .insert(
+              ProfilesCompanion.insert(
+                id: id,
+                kind: ProfileKind.account,
+                authUserId: Value(authUserId),
+                locale: template.locale,
+                displayCurrency: template.displayCurrency.currency.code,
+                market: template.market.code,
+                createdAt: now,
+                updatedAt: now,
+              ),
+            );
         return (await find(id))!;
       });
 
-  Future<void> updateSettings(
-    String id, {
-    String? locale,
-    DisplayCurrency? displayCurrency,
-    MarketCode? market,
-  }) async {
+  /// Moves watches with their history and alerts to another profile, e.g.
+  /// from guest to account after sign-in. Returns the number of watches.
+  Future<int> moveWatches({required String from, required String to}) => _db.transaction(() async {
+    final moved = await (_db.select(_db.watches)..where((w) => w.profileId.equals(from))).get();
+    if (moved.isEmpty) return 0;
+    final target = Value(to);
+    await (_db.update(_db.watches)..where((w) => w.profileId.equals(from))).write(WatchesCompanion(profileId: target));
+    final observations = await (_db.select(_db.priceObservations)..where((o) => o.profileId.equals(from))).get();
+    await (_db.update(
+      _db.priceObservations,
+    )..where((o) => o.profileId.equals(from))).write(PriceObservationsCompanion(profileId: target));
+    await (_db.update(
+      _db.notificationDeliveries,
+    )..where((d) => d.profileId.equals(from))).write(NotificationDeliveriesCompanion(profileId: target));
+    final queue = SyncQueueRepository(_db, clock: _clock);
+    for (final w in moved) {
+      await queue.changed(SyncEntity.watch, w.id, to);
+    }
+    for (final o in observations) {
+      await queue.changed(SyncEntity.observation, o.id, to);
+    }
+    return moved.length;
+  });
+
+  Future<void> updateSettings(String id, {String? locale, DisplayCurrency? displayCurrency, MarketCode? market}) async {
     if (locale != null && !supportedLocales.contains(locale)) {
       throw ArgumentError.value(locale, 'locale', 'Unsupported locale');
     }
-    await (_db.update(_db.profiles)..where((p) => p.id.equals(id))).write(ProfilesCompanion(
-      locale: locale == null ? const Value.absent() : Value(locale),
-      displayCurrency: displayCurrency == null ? const Value.absent() : Value(displayCurrency.currency.code),
-      market: market == null ? const Value.absent() : Value(market.code),
-      updatedAt: Value(_clock().toUtc()),
-    ));
+    await (_db.update(_db.profiles)..where((p) => p.id.equals(id))).write(
+      ProfilesCompanion(
+        locale: locale == null ? const Value.absent() : Value(locale),
+        displayCurrency: displayCurrency == null ? const Value.absent() : Value(displayCurrency.currency.code),
+        market: market == null ? const Value.absent() : Value(market.code),
+        updatedAt: Value(_clock().toUtc()),
+      ),
+    );
   }
 
-  Stream<StoredProfile?> watch(String id) => (_db.select(_db.profiles)..where((p) => p.id.equals(id)))
-      .watchSingleOrNull()
-      .map((row) => row == null ? null : _map(row));
+  Stream<StoredProfile?> watch(String id) => (_db.select(
+    _db.profiles,
+  )..where((p) => p.id.equals(id))).watchSingleOrNull().map((row) => row == null ? null : _map(row));
 
   Future<StoredProfile?> find(String id) async {
     final row = await (_db.select(_db.profiles)..where((p) => p.id.equals(id))).getSingleOrNull();
@@ -134,16 +166,15 @@ final class ProfileRepository {
 
   /// Deletes the profile and, via cascade, its watches, history and
   /// deliveries.
-  Future<bool> delete(String id) async =>
-      await (_db.delete(_db.profiles)..where((p) => p.id.equals(id))).go() > 0;
+  Future<bool> delete(String id) async => await (_db.delete(_db.profiles)..where((p) => p.id.equals(id))).go() > 0;
 
   static StoredProfile _map(ProfileRow row) => StoredProfile(
-        id: row.id,
-        kind: row.kind,
-        displayName: row.displayName,
-        locale: row.locale,
-        displayCurrency: DisplayCurrency.values.firstWhere((c) => c.currency.code == row.displayCurrency),
-        market: MarketCode(row.market),
-        authUserId: row.authUserId,
-      );
+    id: row.id,
+    kind: row.kind,
+    displayName: row.displayName,
+    locale: row.locale,
+    displayCurrency: DisplayCurrency.values.firstWhere((c) => c.currency.code == row.displayCurrency),
+    market: MarketCode(row.market),
+    authUserId: row.authUserId,
+  );
 }

@@ -7,8 +7,8 @@ import 'restricted_http.dart';
 /// real, but not guaranteed to be bookable now.
 final class AviasalesProvider implements FlightSearchProvider {
   AviasalesProvider({required this.baseUrl, RestrictedHttp? http, DateTime Function()? clock})
-      : _http = http ?? RestrictedHttp(allowedHosts: {baseUrl.host}),
-        _clock = clock ?? DateTime.now;
+    : _http = http ?? RestrictedHttp(allowedHosts: {baseUrl.host}),
+      _clock = clock ?? DateTime.now;
 
   static const String providerId = 'aviasales';
   static const String sellerHost = 'www.aviasales.com';
@@ -36,11 +36,10 @@ final class AviasalesProvider implements FlightSearchProvider {
     sellerHosts: {sellerHost},
     access: AccessVerification(
       method: AccessMethod.officialApi,
-      termsUrl: Uri.parse(
-        'https://support.travelpayouts.com/hc/en-us/articles/41495884574866',
-      ),
+      termsUrl: Uri.parse('https://support.travelpayouts.com/hc/en-us/articles/41495884574866'),
       verifiedOn: DateTime.utc(2026, 12, 26),
-      summary: 'Official answer: periodic requests, price alerts and stored history are allowed; '
+      summary:
+          'Official answer: periodic requests, price alerts and stored history are allowed; '
           'users must be told that prices are cached and may change.',
     ),
     manualSearchUrl: Uri.parse('https://www.aviasales.com/'),
@@ -53,25 +52,25 @@ final class AviasalesProvider implements FlightSearchProvider {
     // The source prices in EUR/USD; hryvnia is a dated NBU conversion in UI.
     final currency = criteria.displayCurrency == DisplayCurrency.usd ? Currency.usd : Currency.eur;
     final inbound = query.dates.inbound;
-    final uri = baseUrl.replace(path: '/v1/fares', queryParameters: {
-      'origin': criteria.origin.code,
-      'destination': criteria.destination.code,
-      'depart': query.dates.outbound.toIso(),
-      if (inbound != null) 'return': inbound.toIso(),
-      'currency': currency.code.toLowerCase(),
-    });
+    final uri = baseUrl.replace(
+      path: '/v1/fares',
+      queryParameters: {
+        'origin': criteria.origin.code,
+        'destination': criteria.destination.code,
+        'depart': query.dates.outbound.toIso(),
+        if (inbound != null) 'return': inbound.toIso(),
+        'currency': currency.code.toLowerCase(),
+      },
+    );
 
     final JsonResponse response;
     try {
       response = await _http.getJson(uri);
     } on HttpFailure catch (e) {
-      return _fail(
-        query,
-        switch (e.problem) {
-          HttpProblem.timeout => ProviderErrorCode.timeout,
-          HttpProblem.network || HttpProblem.tooLarge || HttpProblem.notJson => ProviderErrorCode.upstreamError,
-        },
-      );
+      return _fail(query, switch (e.problem) {
+        HttpProblem.timeout => ProviderErrorCode.timeout,
+        HttpProblem.network || HttpProblem.tooLarge || HttpProblem.notJson => ProviderErrorCode.upstreamError,
+      });
     }
     if (response.status != 200) return _fail(query, _codeFor(response), retryAfter: response.retryAfter);
 
@@ -94,15 +93,17 @@ final class AviasalesProvider implements FlightSearchProvider {
       }
     }
     offers.sort((a, b) => a.price.total.compareTo(b.price.total));
-    return SearchSuccess(SearchBatch(
-      providerId: providerId,
-      dataKind: ProviderDataKind.live,
-      query: query,
-      requestedAt: requestedAt,
-      receivedAt: _clock().toUtc(),
-      offers: offers,
-      rejectedOfferCount: rejected,
-    ));
+    return SearchSuccess(
+      SearchBatch(
+        providerId: providerId,
+        dataKind: ProviderDataKind.live,
+        query: query,
+        requestedAt: requestedAt,
+        receivedAt: _clock().toUtc(),
+        offers: offers,
+        rejectedOfferCount: rejected,
+      ),
+    );
   }
 
   FareOffer? _offer(Map<Object?, Object?> item, ProviderQuery query, Currency currency, DateTime fetchedAt) {

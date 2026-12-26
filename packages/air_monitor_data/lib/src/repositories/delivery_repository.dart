@@ -57,51 +57,56 @@ final class DeliveryRepository {
     required Set<NotificationChannel> channels,
     int extraDates = 0,
     DateTime? notBefore,
-  }) =>
-      _db.transaction(() async {
-        var added = 0;
-        for (final channel in channels) {
-          final inserted = await _db.into(_db.notificationDeliveries).insertReturningOrNull(
-                NotificationDeliveriesCompanion.insert(
-                  id: newId(),
-                  profileId: profileId,
-                  watchId: decision.watchId,
-                  observationId: Value(observationId),
-                  kind: decision.kind,
-                  channel: channel,
-                  idempotencyKey: decision.idempotencyKey,
-                  status: DeliveryStatus.pending,
-                  extraDates: Value(extraDates),
-                  previousMinor: Value(decision.previousTotal?.minorUnits),
-                  nextAttemptAt: Value(notBefore?.toUtc()),
-                  createdAt: _clock().toUtc(),
-                ),
-                mode: InsertMode.insertOrIgnore,
-              );
-          if (inserted != null) added++;
-        }
-        return added;
-      });
+  }) => _db.transaction(() async {
+    var added = 0;
+    for (final channel in channels) {
+      final inserted = await _db
+          .into(_db.notificationDeliveries)
+          .insertReturningOrNull(
+            NotificationDeliveriesCompanion.insert(
+              id: newId(),
+              profileId: profileId,
+              watchId: decision.watchId,
+              observationId: Value(observationId),
+              kind: decision.kind,
+              channel: channel,
+              idempotencyKey: decision.idempotencyKey,
+              status: DeliveryStatus.pending,
+              extraDates: Value(extraDates),
+              previousMinor: Value(decision.previousTotal?.minorUnits),
+              nextAttemptAt: Value(notBefore?.toUtc()),
+              createdAt: _clock().toUtc(),
+            ),
+            mode: InsertMode.insertOrIgnore,
+          );
+      if (inserted != null) added++;
+    }
+    return added;
+  });
 
   Future<List<StoredDelivery>> due({int limit = 20}) async {
     final now = _clock().toUtc();
-    final rows = await (_db.select(_db.notificationDeliveries)
-          ..where((d) =>
-              d.status.isInValues([DeliveryStatus.pending, DeliveryStatus.failed]) &
-              (d.nextAttemptAt.isNull() | d.nextAttemptAt.isSmallerOrEqualValue(now)))
-          ..orderBy([(d) => OrderingTerm.asc(d.createdAt)])
-          ..limit(limit))
-        .get();
+    final rows =
+        await (_db.select(_db.notificationDeliveries)
+              ..where(
+                (d) =>
+                    d.status.isInValues([DeliveryStatus.pending, DeliveryStatus.failed]) &
+                    (d.nextAttemptAt.isNull() | d.nextAttemptAt.isSmallerOrEqualValue(now)),
+              )
+              ..orderBy([(d) => OrderingTerm.asc(d.createdAt)])
+              ..limit(limit))
+            .get();
     return rows.map(_map).toList();
   }
 
-  Future<void> markSent(String id) =>
-      (_db.update(_db.notificationDeliveries)..where((d) => d.id.equals(id))).write(NotificationDeliveriesCompanion(
-        status: const Value(DeliveryStatus.sent),
-        sentAt: Value(_clock().toUtc()),
-        nextAttemptAt: const Value(null),
-        lastErrorCode: const Value(null),
-      ));
+  Future<void> markSent(String id) => (_db.update(_db.notificationDeliveries)..where((d) => d.id.equals(id))).write(
+    NotificationDeliveriesCompanion(
+      status: const Value(DeliveryStatus.sent),
+      sentAt: Value(_clock().toUtc()),
+      nextAttemptAt: const Value(null),
+      lastErrorCode: const Value(null),
+    ),
+  );
 
   /// Schedules another attempt after 1, 5, 25, 125 minutes, then gives up.
   Future<void> markFailed(StoredDelivery delivery, String errorCode, {bool permanent = false}) async {
@@ -124,11 +129,12 @@ final class DeliveryRepository {
   /// Alerts of this watch, counted once per alert however many channels.
   Future<AlertHistory> history(String watchId) async {
     final since = _clock().toUtc().subtract(const Duration(hours: 24));
-    final rows = await (_db.select(_db.notificationDeliveries)
-          ..where((d) => d.watchId.equals(watchId))
-          ..orderBy([(d) => OrderingTerm.desc(d.createdAt)])
-          ..limit(200))
-        .get();
+    final rows =
+        await (_db.select(_db.notificationDeliveries)
+              ..where((d) => d.watchId.equals(watchId))
+              ..orderBy([(d) => OrderingTerm.desc(d.createdAt)])
+              ..limit(200))
+            .get();
     DateTime? lastDrop;
     final recent = <String>{};
     for (final row in rows) {
@@ -147,9 +153,9 @@ final class DeliveryRepository {
           .map((rows) => rows.map(_map).toList());
 
   Future<ThresholdState?> thresholdState(String watchId, String comparabilityKey) async {
-    final row = await (_db.select(_db.thresholdStates)
-          ..where((t) => t.watchId.equals(watchId) & t.comparabilityKey.equals(comparabilityKey)))
-        .getSingleOrNull();
+    final row = await (_db.select(
+      _db.thresholdStates,
+    )..where((t) => t.watchId.equals(watchId) & t.comparabilityKey.equals(comparabilityKey))).getSingleOrNull();
     return row == null
         ? null
         : ThresholdState(
@@ -158,30 +164,33 @@ final class DeliveryRepository {
           );
   }
 
-  Future<void> saveThresholdState(String watchId, String comparabilityKey, ThresholdState state) =>
-      _db.into(_db.thresholdStates).insertOnConflictUpdate(ThresholdStatesCompanion.insert(
-            watchId: watchId,
-            comparabilityKey: comparabilityKey,
-            atOrBelow: state.atOrBelow,
-            thresholdMinor: state.threshold.minorUnits,
-            thresholdCurrency: state.threshold.currency.code,
-            updatedAt: _clock().toUtc(),
-          ));
+  Future<void> saveThresholdState(String watchId, String comparabilityKey, ThresholdState state) => _db
+      .into(_db.thresholdStates)
+      .insertOnConflictUpdate(
+        ThresholdStatesCompanion.insert(
+          watchId: watchId,
+          comparabilityKey: comparabilityKey,
+          atOrBelow: state.atOrBelow,
+          thresholdMinor: state.threshold.minorUnits,
+          thresholdCurrency: state.threshold.currency.code,
+          updatedAt: _clock().toUtc(),
+        ),
+      );
 
   static StoredDelivery _map(DeliveryRow r) => StoredDelivery(
-        id: r.id,
-        profileId: r.profileId,
-        watchId: r.watchId,
-        observationId: r.observationId,
-        kind: r.kind,
-        channel: r.channel,
-        status: r.status,
-        extraDates: r.extraDates,
-        previousMinor: r.previousMinor,
-        attempts: r.attempts,
-        nextAttemptAt: r.nextAttemptAt?.toUtc(),
-        lastErrorCode: r.lastErrorCode,
-        createdAt: r.createdAt.toUtc(),
-        sentAt: r.sentAt?.toUtc(),
-      );
+    id: r.id,
+    profileId: r.profileId,
+    watchId: r.watchId,
+    observationId: r.observationId,
+    kind: r.kind,
+    channel: r.channel,
+    status: r.status,
+    extraDates: r.extraDates,
+    previousMinor: r.previousMinor,
+    attempts: r.attempts,
+    nextAttemptAt: r.nextAttemptAt?.toUtc(),
+    lastErrorCode: r.lastErrorCode,
+    createdAt: r.createdAt.toUtc(),
+    sentAt: r.sentAt?.toUtc(),
+  );
 }

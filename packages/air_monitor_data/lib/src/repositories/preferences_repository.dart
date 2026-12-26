@@ -45,14 +45,13 @@ final class NotificationSettings {
     bool? email,
     (int, int)? quietHours,
     bool clearQuietHours = false,
-  }) =>
-      NotificationSettings(
-        system: system ?? this.system,
-        telegram: telegram ?? this.telegram,
-        email: email ?? this.email,
-        quietFromMinute: clearQuietHours ? null : quietHours?.$1 ?? quietFromMinute,
-        quietToMinute: clearQuietHours ? null : quietHours?.$2 ?? quietToMinute,
-      );
+  }) => NotificationSettings(
+    system: system ?? this.system,
+    telegram: telegram ?? this.telegram,
+    email: email ?? this.email,
+    quietFromMinute: clearQuietHours ? null : quietHours?.$1 ?? quietFromMinute,
+    quietToMinute: clearQuietHours ? null : quietHours?.$2 ?? quietToMinute,
+  );
 }
 
 final class PreferencesRepository {
@@ -61,28 +60,29 @@ final class PreferencesRepository {
   final AppDatabase _db;
   final DateTime Function() _clock;
 
-  Future<NotificationSettings> notifications(String profileId) async => _map(
-        await (_db.select(_db.notificationPrefs)..where((p) => p.profileId.equals(profileId))).getSingleOrNull(),
-      );
+  Future<NotificationSettings> notifications(String profileId) async =>
+      _map(await (_db.select(_db.notificationPrefs)..where((p) => p.profileId.equals(profileId))).getSingleOrNull());
 
   Stream<NotificationSettings> watchNotifications(String profileId) =>
-      (_db.select(_db.notificationPrefs)..where((p) => p.profileId.equals(profileId)))
-          .watchSingleOrNull()
-          .map(_map);
+      (_db.select(_db.notificationPrefs)..where((p) => p.profileId.equals(profileId))).watchSingleOrNull().map(_map);
 
   Future<void> saveNotifications(String profileId, NotificationSettings settings) async {
     for (final minute in [settings.quietFromMinute, settings.quietToMinute]) {
       if (minute != null && (minute < 0 || minute >= 24 * 60)) throw ArgumentError.value(minute, 'quiet hours');
     }
-    await _db.into(_db.notificationPrefs).insertOnConflictUpdate(NotificationPrefsCompanion.insert(
-          profileId: profileId,
-          systemEnabled: Value(settings.system),
-          telegramEnabled: Value(settings.telegram),
-          emailEnabled: Value(settings.email),
-          quietFromMinute: Value(settings.quietFromMinute),
-          quietToMinute: Value(settings.quietToMinute),
-          updatedAt: _clock().toUtc(),
-        ));
+    await _db
+        .into(_db.notificationPrefs)
+        .insertOnConflictUpdate(
+          NotificationPrefsCompanion.insert(
+            profileId: profileId,
+            systemEnabled: Value(settings.system),
+            telegramEnabled: Value(settings.telegram),
+            emailEnabled: Value(settings.email),
+            quietFromMinute: Value(settings.quietFromMinute),
+            quietToMinute: Value(settings.quietToMinute),
+            updatedAt: _clock().toUtc(),
+          ),
+        );
     await SyncQueueRepository(_db, clock: _clock).changed(SyncEntity.preferences, profileId, profileId);
   }
 

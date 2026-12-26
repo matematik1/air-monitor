@@ -1,24 +1,540 @@
 {
   "@@locale": "en",
   "appTitle": "Air Monitor",
-  "welcomeTagline": "Watch real airfare prices and get notified when they drop.",
-  "welcomeRealPricesOnly": "We show only actual prices from sources whose terms allow automated checks. Prices can change on the seller's site.",
-  "welcomeNoBooking": "Air Monitor never books or takes payment: results open the seller's own website.",
-  "sourcesTitle": "Price sources",
-  "sourcesNoneLive": "No real price source is connected yet. Live search and monitoring are unavailable until an allowed source is added.",
-  "sourcesLiveCount": "{count, plural, =1{1 real source connected} other{{count} real sources connected}}",
-  "@sourcesLiveCount": {
+  "navSearch": "Search",
+  "navWatches": "Watches",
+  "navAlerts": "Alerts",
+  "navSettings": "Settings",
+  "demoBanner": "DEMO build: synthetic data, not real prices",
+  "storageTitle": "Local data",
+  "storageKeyMissing": "The encryption key for local data was not found, so saved watches cannot be read. Nothing has been deleted.",
+  "storageCannotOpen": "Local data could not be opened securely. Nothing has been deleted.",
+  "storageUnavailable": "Local storage is unavailable right now. Nothing has been deleted.",
+  "storageReset": "Start with empty data",
+  "storageResetConfirm": "The old file is kept next to the new one as a backup, but it cannot be read without its key. Continue?",
+  "retry": "Try again",
+  "cancel": "Cancel",
+  "save": "Save",
+  "close": "Close",
+  "delete": "Delete",
+  "done": "Done",
+  "continueAction": "Continue",
+  "welcomeTitle": "Watch airfare prices",
+  "welcomeTagline": "Air Monitor checks prices every day and tells you when they drop.",
+  "welcomePoint1": "Prices are real: found on Aviasales in the last 48 hours. Each one shows when.",
+  "welcomePoint2": "We sell nothing. You buy on the airline's or seller's site, which shows the final price.",
+  "welcomePoint3": "Your data stays on your device, encrypted.",
+  "welcomeStart": "Start searching",
+  "from": "From",
+  "to": "To",
+  "choosePlace": "City or airport",
+  "searchPlaceHint": "City, country or code, e.g. KRK",
+  "noPlacesFound": "Nothing found. Check the name or enter the airport code.",
+  "noFlightsUkraine": "No civil flights at present",
+  "swapPlaces": "Swap",
+  "oneWay": "One way",
+  "roundTrip": "Round trip",
+  "departDate": "Departure",
+  "returnDate": "Return",
+  "chooseDate": "Choose a date",
+  "flexibility": "Date flexibility",
+  "flexExact": "Exact",
+  "flexDays": "±{days}",
+  "@flexDays": {
+    "placeholders": {
+      "days": {
+        "type": "int"
+      }
+    }
+  },
+  "passengers": "Passengers",
+  "adults": "Adults",
+  "adultsHint": "18 and over",
+  "children": "Children",
+  "childrenHint": "age on the travel date",
+  "childAge": "Age of child {number}",
+  "@childAge": {
+    "placeholders": {
+      "number": {
+        "type": "int"
+      }
+    }
+  },
+  "ageYears": "{years, plural, =0{under 1} =1{1 year} other{{years} years}}",
+  "@ageYears": {
+    "placeholders": {
+      "years": {
+        "type": "int"
+      }
+    }
+  },
+  "passengerCount": "{count, plural, =1{1 passenger} other{{count} passengers}}",
+  "@passengerCount": {
     "placeholders": {
       "count": {
         "type": "int"
       }
     }
   },
-  "demoBanner": "DEMO build: synthetic data, not real prices",
-  "freshnessExplainer": "Every price shows when it was checked. A failed check never makes an old price look current.",
-  "betaLabel": "Beta",
-  "storageTitle": "Local data",
-  "storageKeyMissing": "The encryption key for local data was not found, so saved watches cannot be read. Nothing has been deleted.",
-  "storageCannotOpen": "Local data could not be opened securely. Nothing has been deleted.",
-  "storageUnavailable": "Local storage is unavailable right now. Nothing has been deleted."
+  "cabin": "Cabin",
+  "cabinEconomy": "Economy",
+  "cabinPremium": "Premium economy",
+  "cabinBusiness": "Business",
+  "cabinFirst": "First",
+  "searchAction": "Search flights",
+  "watchAction": "Watch this price",
+  "searchEmptyTitle": "Where to?",
+  "searchEmptyBody": "Choose a route and dates. We show prices found in the last two days and where to buy.",
+  "searchProgress": "Checking dates: {done} of {total}",
+  "@searchProgress": {
+    "placeholders": {
+      "done": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "resultsCount": "{count, plural, =0{No options} =1{1 option} other{{count} options}}",
+  "@resultsCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "noResultsTitle": "No recent prices for these dates",
+  "noResultsBody": "This does not mean there are no flights, only that nobody searched for them lately. Check on the site, or create a watch and we will tell you when a price appears.",
+  "openAviasales": "Open on Aviasales",
+  "openGoogleFlights": "Open in Google Flights",
+  "openAirline": "{airline} website",
+  "@openAirline": {
+    "placeholders": {
+      "airline": {
+        "type": "String"
+      }
+    }
+  },
+  "sortBy": "Sort by",
+  "sortPrice": "Cheapest",
+  "sortDate": "By date",
+  "directOnly": "Direct only",
+  "direct": "Direct",
+  "stops": "{count, plural, =1{1 stop} other{{count} stops}}",
+  "@stops": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "duration": "{hours} h {minutes} min",
+  "@duration": {
+    "placeholders": {
+      "hours": {
+        "type": "int"
+      },
+      "minutes": {
+        "type": "int"
+      }
+    }
+  },
+  "foundAgo": "Found {ago}",
+  "@foundAgo": {
+    "placeholders": {
+      "ago": {
+        "type": "String"
+      }
+    }
+  },
+  "foundWithin": "Found within the last 48 h",
+  "enteredAgo": "Entered {ago}",
+  "@enteredAgo": {
+    "placeholders": {
+      "ago": {
+        "type": "String"
+      }
+    }
+  },
+  "agoNow": "just now",
+  "agoMinutes": "{count, plural, =1{1 minute ago} other{{count} minutes ago}}",
+  "@agoMinutes": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "agoHours": "{count, plural, =1{1 hour ago} other{{count} hours ago}}",
+  "@agoHours": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "agoDays": "{count, plural, =1{1 day ago} other{{count} days ago}}",
+  "@agoDays": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "staleLabel": "outdated",
+  "groupEstimate": "Estimate for {count, plural, =1{1 passenger} other{{count} passengers}}: the source only gives the price of one ticket",
+  "@groupEstimate": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "perPassenger": "{price} each",
+  "@perPassenger": {
+    "placeholders": {
+      "price": {
+        "type": "String"
+      }
+    }
+  },
+  "approxConverted": "≈ {price} at the NBU rate for {date}",
+  "@approxConverted": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      },
+      "price": {
+        "type": "String"
+      }
+    }
+  },
+  "priceDisclaimer": "The seller's site shows the final price; it may have changed.",
+  "issueSamePlace": "Choose two different places",
+  "issuePast": "This date has passed",
+  "issueTooFar": "Choose a date within a year",
+  "issueReturnMissing": "Choose a return date",
+  "issueReturnBefore": "The return must not be before departure",
+  "issueTooManyDates": "Too many date combinations (over 31). Reduce the flexibility.",
+  "issuePassengers": "Up to 5 passengers, and no more infants than adults",
+  "issueChoosePlaces": "Choose where you fly from and to",
+  "issueChooseDate": "Choose a departure date",
+  "throttled": "Too many searches in a row. Try again in {seconds} s.",
+  "@throttled": {
+    "placeholders": {
+      "seconds": {
+        "type": "int"
+      }
+    }
+  },
+  "errorOffline": "Cannot reach the price source. Check your connection.",
+  "errorSourceBusy": "The price source asks us to wait. Try again a little later.",
+  "errorSourceOff": "The price source is not set up yet. You can track manually: open the seller's site and enter the price.",
+  "errorCabin": "There is no automatic source for this cabin. You can enter prices by hand.",
+  "errorGeneric": "Could not get prices. Try again.",
+  "watchesEmptyTitle": "No watches yet",
+  "watchesEmptyBody": "Find a route and choose \"Watch this price\". We will check it every day.",
+  "watchesLimit": "{active} of {max} active",
+  "@watchesLimit": {
+    "placeholders": {
+      "active": {
+        "type": "int"
+      },
+      "max": {
+        "type": "int"
+      }
+    }
+  },
+  "statusActive": "Active",
+  "statusPaused": "Paused",
+  "statusExpired": "Dates passed",
+  "statusError": "Error",
+  "lastCheck": "Checked {ago}",
+  "@lastCheck": {
+    "placeholders": {
+      "ago": {
+        "type": "String"
+      }
+    }
+  },
+  "neverChecked": "Not checked yet",
+  "lastCheckFailed": "The last check failed",
+  "noPriceYet": "No price yet",
+  "checkNow": "Check now",
+  "checking": "Checking…",
+  "checkTooSoon": "Checked just now. Try again in 15 minutes.",
+  "checkDone": "Done: prices updated",
+  "checkNoData": "No new prices found",
+  "pause": "Pause",
+  "resume": "Resume",
+  "deleteWatch": "Delete watch",
+  "deleteWatchConfirm": "The watch and its price history will be deleted for good.",
+  "watchCreated": "Watching {route}",
+  "@watchCreated": {
+    "placeholders": {
+      "route": {
+        "type": "String"
+      }
+    }
+  },
+  "watchLimitReached": "You can have up to 5 active watches. Pause or delete one.",
+  "watchSettings": "When to alert",
+  "maxPrice": "Urgent alert at or below",
+  "maxPriceHint": "Total for all passengers. Leave empty to turn off.",
+  "maxPriceInvalid": "Enter an amount such as 4500 or 120.50",
+  "dropThreshold": "Regular alert when the price drops by",
+  "percent": "{value}%",
+  "@percent": {
+    "placeholders": {
+      "value": {
+        "type": "String"
+      }
+    }
+  },
+  "alternativeDates": "Suggest cheaper dates ±1 day",
+  "alternativeDatesHint": "Round trips with a max price only",
+  "priceHistory": "Price history",
+  "historyKept": "Kept for 15 days. You can pin up to 3 entries.",
+  "historyEmpty": "History appears after the first check",
+  "lowest": "Lowest",
+  "latest": "Latest",
+  "yourLimit": "Your limit {price}",
+  "@yourLimit": {
+    "placeholders": {
+      "price": {
+        "type": "String"
+      }
+    }
+  },
+  "pin": "Pin",
+  "unpin": "Unpin",
+  "pinLimit": "3 entries are pinned already. Unpin one.",
+  "addManualPrice": "Enter a price",
+  "manualPriceTitle": "What price did you see?",
+  "manualPriceHint": "Total for all passengers on the seller's site",
+  "manualSeller": "Where you saw it",
+  "manualDates": "For which dates",
+  "manualAdded": "Price added to history",
+  "dropPercent": "−{value}%",
+  "@dropPercent": {
+    "placeholders": {
+      "value": {
+        "type": "String"
+      }
+    }
+  },
+  "risePercent": "+{value}%",
+  "@risePercent": {
+    "placeholders": {
+      "value": {
+        "type": "String"
+      }
+    }
+  },
+  "alertsEmptyTitle": "No alerts yet",
+  "alertsEmptyBody": "Price drops and urgent alerts will show up here.",
+  "alertUrgent": "Price within your limit",
+  "alertDrop": "Price dropped",
+  "alertAlternative": "Cheaper a day earlier or later",
+  "notifyUrgentTitle": "{route}: {price}, within your limit",
+  "@notifyUrgentTitle": {
+    "placeholders": {
+      "price": {
+        "type": "String"
+      },
+      "route": {
+        "type": "String"
+      }
+    }
+  },
+  "notifyDropTitle": "{route}: price dropped to {price}",
+  "@notifyDropTitle": {
+    "placeholders": {
+      "price": {
+        "type": "String"
+      },
+      "route": {
+        "type": "String"
+      }
+    }
+  },
+  "notifyAlternativeTitle": "{route}: {price} on other dates",
+  "@notifyAlternativeTitle": {
+    "placeholders": {
+      "price": {
+        "type": "String"
+      },
+      "route": {
+        "type": "String"
+      }
+    }
+  },
+  "notifyBody": "{dates}. {found}. The price may have changed, check the site.",
+  "@notifyBody": {
+    "placeholders": {
+      "dates": {
+        "type": "String"
+      },
+      "found": {
+        "type": "String"
+      }
+    }
+  },
+  "notifyWas": "Was {price}.",
+  "@notifyWas": {
+    "placeholders": {
+      "price": {
+        "type": "String"
+      }
+    }
+  },
+  "notifyMore": "{count, plural, =1{1 more date fits.} other{{count} more dates fit.}}",
+  "@notifyMore": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "deliverySent": "Sent",
+  "deliveryPending": "Pending",
+  "deliveryFailed": "Not delivered",
+  "channelSystem": "Device notifications",
+  "channelSystemHint": "Work while the app is running (on Windows it can sit in the tray)",
+  "channelTelegram": "Telegram",
+  "channelEmail": "Email",
+  "channelEmailHint": "Not available in the free version: sending mail needs an own domain",
+  "telegramSoon": "Needs an account and a connected bot",
+  "telegramConnect": "Connect",
+  "telegramDisconnect": "Disconnect",
+  "telegramConnected": "Connected",
+  "telegramStep1": "Open the bot and press Start. It sends a 6-digit code.",
+  "telegramOpenBot": "Open the bot",
+  "telegramCode": "Code from Telegram",
+  "telegramConfirm": "Confirm",
+  "telegramWrongCode": "Wrong code. Attempts left: {count}",
+  "@telegramWrongCode": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "telegramExpired": "The code is no longer valid. Start again.",
+  "testNotification": "Send a test notification",
+  "testNotificationBody": "Notifications work. This is how a price alert will look.",
+  "testSent": "Test notification sent",
+  "notificationsBlocked": "Allow notifications in the system settings",
+  "quietHours": "Quiet hours",
+  "quietOff": "Off",
+  "quietRange": "{from}–{to}",
+  "@quietRange": {
+    "placeholders": {
+      "from": {
+        "type": "String"
+      },
+      "to": {
+        "type": "String"
+      }
+    }
+  },
+  "quietHint": "Alerts wait until quiet hours end",
+  "language": "Language",
+  "languageUk": "Українська",
+  "languageEn": "English",
+  "currency": "Currency",
+  "market": "Country of purchase",
+  "monitorTitle": "Price checks",
+  "monitorActive": "Daily checks are on",
+  "monitorLast": "Last check: {ago}",
+  "@monitorLast": {
+    "placeholders": {
+      "ago": {
+        "type": "String"
+      }
+    }
+  },
+  "monitorNever": "No checks yet",
+  "monitorWindowsHint": "While the PC is on and the app runs in the background",
+  "monitorAndroidHint": "Android picks the time and may delay checks to save battery",
+  "runInTray": "Keep running after the window is closed",
+  "launchAtStartup": "Start with Windows",
+  "sourcesTitle": "Price sources",
+  "sourceAviasales": "Aviasales: prices found by its users in 48 h",
+  "sourceOk": "Working",
+  "sourceIdle": "Not used yet",
+  "sourcePaused": "Paused after errors",
+  "sourceProblem": "Has errors",
+  "sourceNotConfigured": "Not connected",
+  "accountTitle": "Account",
+  "accountGuest": "You are in guest mode. Data stays on this device.",
+  "accountSignedIn": "Signed in as {email}",
+  "@accountSignedIn": {
+    "placeholders": {
+      "email": {
+        "type": "String"
+      }
+    }
+  },
+  "signInGoogle": "Sign in with Google",
+  "signInEmail": "Sign in with email",
+  "signUpEmail": "Create account",
+  "signOut": "Sign out",
+  "email": "Email",
+  "password": "Password",
+  "passwordHint": "At least 10 characters",
+  "signInFailed": "Could not sign in. Check your details and try again.",
+  "signInCancelled": "Sign-in cancelled",
+  "confirmEmailSent": "Check your inbox, confirm the address, then sign in.",
+  "invalidEmail": "Enter a valid address",
+  "moveGuestTitle": "Move watches to your account?",
+  "moveGuestBody": "{count, plural, =1{1 watch} other{{count} watches}} from this device will sync with your other devices.",
+  "@moveGuestBody": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "moveGuestYes": "Move",
+  "moveGuestNo": "Keep here",
+  "syncTitle": "Sync",
+  "syncOk": "Synced {ago}",
+  "@syncOk": {
+    "placeholders": {
+      "ago": {
+        "type": "String"
+      }
+    }
+  },
+  "syncNever": "Not synced yet",
+  "syncFailed": "The cloud is unreachable. Data on this device is safe.",
+  "syncNow": "Sync now",
+  "deleteAccount": "Delete account",
+  "deleteAccountConfirm": "Your account, watches and history will be deleted from the cloud and this device. This cannot be undone.",
+  "dataTitle": "Data",
+  "exportData": "Export data",
+  "exportDone": "Saved: {path}",
+  "@exportDone": {
+    "placeholders": {
+      "path": {
+        "type": "String"
+      }
+    }
+  },
+  "exportHint": "An unencrypted JSON file with your watches and history",
+  "exportFailed": "Could not save the file",
+  "clearData": "Delete all data on this device",
+  "clearDataConfirm": "All watches, history and alerts of this profile will be deleted.",
+  "aboutTitle": "About",
+  "aboutBody": "Air Monitor only shows prices and opens sellers' sites. You buy and pay there.",
+  "aboutData": "Airports: OurAirports (public domain) and Wikidata (CC0). Exchange rates: National Bank of Ukraine, bank.gov.ua.",
+  "privacy": "Privacy",
+  "privacyBody": "On this device: routes, dates, number and ages of passengers, prices. The database is encrypted. We never collect names, passports or payment data.\n\nSearches send only airport codes, dates and currency to our server. To limit abuse, the server keeps an anonymised fingerprint of the IP address for up to 2 days.\n\nIf you sign in, your email, watches and 15 days of history are copied to the cloud (Supabase, EU). You can delete them in Settings.",
+  "licenses": "Licences",
+  "linkFailed": "Could not open the site",
+  "trayShow": "Open Air Monitor",
+  "trayCheck": "Check prices",
+  "trayExit": "Exit"
 }

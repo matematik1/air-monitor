@@ -130,8 +130,7 @@ final class ProviderDescriptor {
   }
 
   static final RegExp _idPattern = RegExp(r'^[a-z0-9_-]{2,32}$');
-  static final RegExp _hostPattern =
-      RegExp(r'^(?=.{1,253}$)([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$');
+  static final RegExp _hostPattern = RegExp(r'^(?=.{1,253}$)([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$');
 
   static String _normalizeHost(String host) {
     final normalized = host.trim().toLowerCase();

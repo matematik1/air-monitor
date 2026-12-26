@@ -194,8 +194,7 @@ class NotificationDeliveries extends Table {
   TextColumn get id => text()();
   TextColumn get profileId => text().references(Profiles, #id, onDelete: KeyAction.cascade)();
   TextColumn get watchId => text().references(Watches, #id, onDelete: KeyAction.cascade)();
-  TextColumn get observationId =>
-      text().nullable().references(PriceObservations, #id, onDelete: KeyAction.setNull)();
+  TextColumn get observationId => text().nullable().references(PriceObservations, #id, onDelete: KeyAction.setNull)();
   TextColumn get kind => textEnum<AlertKind>()();
   TextColumn get channel => textEnum<NotificationChannel>()();
   TextColumn get idempotencyKey => text().withLength(min: 1, max: 4200)();
@@ -217,8 +216,8 @@ class NotificationDeliveries extends Table {
 
   @override
   List<Set<Column>> get uniqueKeys => [
-        {idempotencyKey, channel},
-      ];
+    {idempotencyKey, channel},
+  ];
 }
 
 /// Reference data for search suggestions (PLAN 2.7); import source must
@@ -251,8 +250,8 @@ class ExchangeRateSnapshots extends Table {
 
   @override
   List<Set<Column>> get uniqueKeys => [
-        {source, rateDate},
-      ];
+    {source, rateDate},
+  ];
 }
 
 /// UAH per one unit of [currency], stored as an exact fraction.

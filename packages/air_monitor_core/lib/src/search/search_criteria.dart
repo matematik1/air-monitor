@@ -26,8 +26,7 @@ final class DateWindow {
       ];
 
   @override
-  bool operator ==(Object other) =>
-      other is DateWindow && other.date == date && other.flexDays == flexDays;
+  bool operator ==(Object other) => other is DateWindow && other.date == date && other.flexDays == flexDays;
 
   @override
   int get hashCode => Object.hash(date, flexDays);
@@ -46,8 +45,7 @@ final class DateCombination {
   String get signature => inbound == null ? outbound.toIso() : '${outbound.toIso()}/${inbound!.toIso()}';
 
   @override
-  bool operator ==(Object other) =>
-      other is DateCombination && other.outbound == outbound && other.inbound == inbound;
+  bool operator ==(Object other) => other is DateCombination && other.outbound == outbound && other.inbound == inbound;
 
   @override
   int get hashCode => Object.hash(outbound, inbound);

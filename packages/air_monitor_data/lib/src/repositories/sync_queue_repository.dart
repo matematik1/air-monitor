@@ -29,29 +29,36 @@ final class SyncQueueRepository {
   Future<void> _put(SyncEntity entity, String entityId, String profileId, SyncOperation operation) async {
     final profile = await (_db.select(_db.profiles)..where((p) => p.id.equals(profileId))).getSingleOrNull();
     if (profile == null || profile.kind != ProfileKind.account) return;
-    await _db.into(_db.syncQueue).insertOnConflictUpdate(SyncQueueCompanion.insert(
-          entity: entity,
-          entityId: entityId,
-          profileId: profileId,
-          operation: operation,
-          changedAt: _clock().toUtc(),
-        ));
+    await _db
+        .into(_db.syncQueue)
+        .insertOnConflictUpdate(
+          SyncQueueCompanion.insert(
+            entity: entity,
+            entityId: entityId,
+            profileId: profileId,
+            operation: operation,
+            changedAt: _clock().toUtc(),
+          ),
+        );
   }
 
   Future<List<PendingChange>> pending(String profileId, {int limit = 200}) async {
-    final rows = await (_db.select(_db.syncQueue)
-          ..where((q) => q.profileId.equals(profileId))
-          ..orderBy([(q) => OrderingTerm.asc(q.changedAt)])
-          ..limit(limit))
-        .get();
+    final rows =
+        await (_db.select(_db.syncQueue)
+              ..where((q) => q.profileId.equals(profileId))
+              ..orderBy([(q) => OrderingTerm.asc(q.changedAt)])
+              ..limit(limit))
+            .get();
     return [for (final r in rows) PendingChange(r.entity, r.entityId, r.operation, r.changedAt.toUtc())];
   }
 
   /// Removes a sent change unless the entity changed again meanwhile.
-  Future<void> acknowledge(PendingChange change) => (_db.delete(_db.syncQueue)
-        ..where((q) =>
-            q.entity.equalsValue(change.entity) &
-            q.entityId.equals(change.entityId) &
-            q.changedAt.equals(change.changedAt)))
-      .go();
+  Future<void> acknowledge(PendingChange change) =>
+      (_db.delete(_db.syncQueue)..where(
+            (q) =>
+                q.entity.equalsValue(change.entity) &
+                q.entityId.equals(change.entityId) &
+                q.changedAt.equals(change.changedAt),
+          ))
+          .go();
 }

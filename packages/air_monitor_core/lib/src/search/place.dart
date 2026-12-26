@@ -26,8 +26,7 @@ final class PlaceCode {
   String get signature => '${kind == PlaceKind.airport ? 'A' : 'C'}:$code';
 
   @override
-  bool operator ==(Object other) =>
-      other is PlaceCode && other.kind == kind && other.code == code;
+  bool operator ==(Object other) => other is PlaceCode && other.kind == kind && other.code == code;
 
   @override
   int get hashCode => Object.hash(kind, code);

@@ -35,10 +35,7 @@ final class ProviderError {
 
   /// Whether a bounded, backed-off retry may help.
   bool get isRetryable => switch (code) {
-        ProviderErrorCode.rateLimited ||
-        ProviderErrorCode.timeout ||
-        ProviderErrorCode.upstreamError =>
-          true,
+        ProviderErrorCode.rateLimited || ProviderErrorCode.timeout || ProviderErrorCode.upstreamError => true,
         ProviderErrorCode.unavailable ||
         ProviderErrorCode.quotaExhausted ||
         ProviderErrorCode.unsupportedCriteria ||

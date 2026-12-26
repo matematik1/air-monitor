@@ -48,9 +48,8 @@ final class RetentionPolicy {
   /// Checks whether [candidate] may be pinned given the profile's records.
   PinRefusal? checkPin(RetainedObservation candidate, Iterable<RetainedObservation> profileRecords) {
     if (candidate.isPinned) return PinRefusal.alreadyPinned;
-    final pinned = profileRecords
-        .where((r) => r.profileId == candidate.profileId && r.isPinned && r.id != candidate.id)
-        .length;
+    final pinned =
+        profileRecords.where((r) => r.profileId == candidate.profileId && r.isPinned && r.id != candidate.id).length;
     return pinned >= maxPinsPerProfile ? PinRefusal.limitReached : null;
   }
 

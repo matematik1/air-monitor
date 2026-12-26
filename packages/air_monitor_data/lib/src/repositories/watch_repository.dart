@@ -81,8 +81,7 @@ final class WatchRepository {
     }
 
     return _db.transaction(() async {
-      final profile =
-          await (_db.select(_db.profiles)..where((p) => p.id.equals(profileId))).getSingleOrNull();
+      final profile = await (_db.select(_db.profiles)..where((p) => p.id.equals(profileId))).getSingleOrNull();
       if (profile == null) return const WatchRefused(WatchCreateRefusal.profileNotFound);
 
       final active = await _countActive(profileId);
@@ -102,29 +101,23 @@ final class WatchRepository {
   Future<StoredWatch?> find({required String profileId, required String watchId}) async {
     final query = _db.select(_db.watches).join([
       innerJoin(_db.alertRules, _db.alertRules.watchId.equalsExp(_db.watches.id)),
-    ])
-      ..where(_db.watches.id.equals(watchId) & _db.watches.profileId.equals(profileId));
+    ])..where(_db.watches.id.equals(watchId) & _db.watches.profileId.equals(profileId));
     final row = await query.getSingleOrNull();
     return row == null ? null : _map(row.readTable(_db.watches), row.readTable(_db.alertRules));
   }
 
   Future<List<StoredWatch>> listForProfile(String profileId) async {
-    final query = _db.select(_db.watches).join([
-      innerJoin(_db.alertRules, _db.alertRules.watchId.equalsExp(_db.watches.id)),
-    ])
-      ..where(_db.watches.profileId.equals(profileId))
-      ..orderBy([OrderingTerm.asc(_db.watches.createdAt)]);
+    final query =
+        _db.select(_db.watches).join([innerJoin(_db.alertRules, _db.alertRules.watchId.equalsExp(_db.watches.id))])
+          ..where(_db.watches.profileId.equals(profileId))
+          ..orderBy([OrderingTerm.asc(_db.watches.createdAt)]);
     final rows = await query.get();
     return [for (final r in rows) _map(r.readTable(_db.watches), r.readTable(_db.alertRules))];
   }
 
   /// Changes status; resuming respects the active-watch limit.
   /// Returns false if the watch is not this profile's or the limit is hit.
-  Future<bool> setStatus({
-    required String profileId,
-    required String watchId,
-    required WatchStatus status,
-  }) {
+  Future<bool> setStatus({required String profileId, required String watchId, required WatchStatus status}) {
     return _db.transaction(() async {
       final current = await find(profileId: profileId, watchId: watchId);
       if (current == null) return false;
@@ -133,9 +126,10 @@ final class WatchRepository {
           await _countActive(profileId) >= maxActiveWatches) {
         return false;
       }
-      final updated = await (_db.update(_db.watches)
-            ..where((w) => w.id.equals(watchId) & w.profileId.equals(profileId)))
-          .write(WatchesCompanion(status: Value(status), updatedAt: Value(_clock().toUtc())));
+      final updated =
+          await (_db.update(_db.watches)..where((w) => w.id.equals(watchId) & w.profileId.equals(profileId))).write(
+            WatchesCompanion(status: Value(status), updatedAt: Value(_clock().toUtc())),
+          );
       if (updated == 1) await _queue.changed(SyncEntity.watch, watchId, profileId);
       return updated == 1;
     });
@@ -150,32 +144,29 @@ final class WatchRepository {
     String? errorCode,
   }) async {
     final at = checkedAt.toUtc();
-    final updated = await (_db.update(_db.watches)
-          ..where((w) => w.id.equals(watchId) & w.profileId.equals(profileId)))
-        .write(WatchesCompanion(
-      lastCheckedAt: Value(at),
-      lastSuccessAt: errorCode == null ? Value(at) : const Value.absent(),
-      lastErrorCode: Value(errorCode),
-      updatedAt: Value(_clock().toUtc()),
-    ));
+    final updated = await (_db.update(_db.watches)..where((w) => w.id.equals(watchId) & w.profileId.equals(profileId)))
+        .write(
+          WatchesCompanion(
+            lastCheckedAt: Value(at),
+            lastSuccessAt: errorCode == null ? Value(at) : const Value.absent(),
+            lastErrorCode: Value(errorCode),
+            updatedAt: Value(_clock().toUtc()),
+          ),
+        );
     return updated == 1;
   }
 
   Future<bool> delete({required String profileId, required String watchId}) => _db.transaction(() async {
-        final deleted = await (_db.delete(_db.watches)
-              ..where((w) => w.id.equals(watchId) & w.profileId.equals(profileId)))
-            .go();
-        if (deleted == 1) await _queue.deleted(SyncEntity.watch, watchId, profileId);
-        return deleted == 1;
-      });
+    final deleted = await (_db.delete(
+      _db.watches,
+    )..where((w) => w.id.equals(watchId) & w.profileId.equals(profileId))).go();
+    if (deleted == 1) await _queue.deleted(SyncEntity.watch, watchId, profileId);
+    return deleted == 1;
+  });
 
   /// Replaces the alert settings. A new max price re-arms urgent alerts
   /// because the stored threshold no longer matches.
-  Future<bool> updateRule({
-    required String profileId,
-    required String watchId,
-    required AlertRule rule,
-  }) =>
+  Future<bool> updateRule({required String profileId, required String watchId, required AlertRule rule}) =>
       _db.transaction(() async {
         final watch = await find(profileId: profileId, watchId: watchId);
         if (watch == null) return false;
@@ -184,19 +175,21 @@ final class WatchRepository {
           throw ArgumentError('Max price must use the currency of the watch');
         }
         final now = _clock().toUtc();
-        await (_db.update(_db.alertRules)..where((r) => r.watchId.equals(watchId)))
-            .write(_ruleCompanion(watchId, rule, now));
-        await (_db.update(_db.watches)..where((w) => w.id.equals(watchId)))
-            .write(WatchesCompanion(updatedAt: Value(now)));
+        await (_db.update(
+          _db.alertRules,
+        )..where((r) => r.watchId.equals(watchId))).write(_ruleCompanion(watchId, rule, now));
+        await (_db.update(
+          _db.watches,
+        )..where((w) => w.id.equals(watchId))).write(WatchesCompanion(updatedAt: Value(now)));
         await _queue.changed(SyncEntity.watch, watchId, profileId);
         return true;
       });
 
   /// Marks watches whose last possible departure has passed as expired.
   Future<int> expireOutdated({required TravelDate today}) async {
-    final candidates = await (_db.select(_db.watches)
-          ..where((w) => w.status.equalsValue(WatchStatus.expired).not()))
-        .get();
+    final candidates = await (_db.select(
+      _db.watches,
+    )..where((w) => w.status.equalsValue(WatchStatus.expired).not())).get();
     var count = 0;
     for (final w in candidates) {
       final last = TravelDate.parse(w.outboundDate).addDays(w.outboundFlexDays);
@@ -210,21 +203,18 @@ final class WatchRepository {
   Future<List<StoredWatch>> listActive() async {
     final rows = await (_db.select(_db.watches).join([
       innerJoin(_db.alertRules, _db.alertRules.watchId.equalsExp(_db.watches.id)),
-    ])
-          ..where(_db.watches.status.equalsValue(WatchStatus.active)))
-        .get();
+    ])..where(_db.watches.status.equalsValue(WatchStatus.active))).get();
     return [for (final r in rows) _map(r.readTable(_db.watches), r.readTable(_db.alertRules))];
   }
 
   Stream<List<StoredWatch>> watchForProfile(String profileId) {
-    final query = _db.select(_db.watches).join([
-      innerJoin(_db.alertRules, _db.alertRules.watchId.equalsExp(_db.watches.id)),
-    ])
-      ..where(_db.watches.profileId.equals(profileId))
-      ..orderBy([OrderingTerm.asc(_db.watches.createdAt)]);
-    return query
-        .watch()
-        .map((rows) => [for (final r in rows) _map(r.readTable(_db.watches), r.readTable(_db.alertRules))]);
+    final query =
+        _db.select(_db.watches).join([innerJoin(_db.alertRules, _db.alertRules.watchId.equalsExp(_db.watches.id))])
+          ..where(_db.watches.profileId.equals(profileId))
+          ..orderBy([OrderingTerm.asc(_db.watches.createdAt)]);
+    return query.watch().map(
+      (rows) => [for (final r in rows) _map(r.readTable(_db.watches), r.readTable(_db.alertRules))],
+    );
   }
 
   Future<int> _countActive(String profileId) async {
@@ -261,17 +251,16 @@ final class WatchRepository {
     );
   }
 
-  static AlertRulesCompanion _ruleCompanion(String watchId, AlertRule rule, DateTime now) =>
-      AlertRulesCompanion.insert(
-        watchId: watchId,
-        dropThresholdBp: Value(rule.dropThresholdBasisPoints),
-        urgentMaxMinor: Value(rule.urgentMaxTotal?.minorUnits),
-        urgentMaxCurrency: Value(rule.urgentMaxTotal?.currency.code),
-        alternativeDateDays: Value(rule.alternativeDateDays),
-        dropCooldownMinutes: Value(rule.dropCooldown.inMinutes),
-        maxAlertsPer24h: Value(rule.maxAlertsPer24h),
-        updatedAt: now,
-      );
+  static AlertRulesCompanion _ruleCompanion(String watchId, AlertRule rule, DateTime now) => AlertRulesCompanion.insert(
+    watchId: watchId,
+    dropThresholdBp: Value(rule.dropThresholdBasisPoints),
+    urgentMaxMinor: Value(rule.urgentMaxTotal?.minorUnits),
+    urgentMaxCurrency: Value(rule.urgentMaxTotal?.currency.code),
+    alternativeDateDays: Value(rule.alternativeDateDays),
+    dropCooldownMinutes: Value(rule.dropCooldown.inMinutes),
+    maxAlertsPer24h: Value(rule.maxAlertsPer24h),
+    updatedAt: now,
+  );
 
   static PlaceCode _place(PlaceKind kind, String code) =>
       kind == PlaceKind.airport ? PlaceCode.airport(code) : PlaceCode.city(code);
@@ -296,8 +285,9 @@ final class WatchRepository {
     final maxCurrency = r.urgentMaxCurrency;
     final rule = AlertRule(
       dropThresholdBasisPoints: r.dropThresholdBp,
-      urgentMaxTotal:
-          maxMinor == null || maxCurrency == null ? null : Money.ofMinor(maxMinor, Currency.parse(maxCurrency)),
+      urgentMaxTotal: maxMinor == null || maxCurrency == null
+          ? null
+          : Money.ofMinor(maxMinor, Currency.parse(maxCurrency)),
       alternativeDateDays: r.alternativeDateDays,
       dropCooldown: Duration(minutes: r.dropCooldownMinutes),
       maxAlertsPer24h: r.maxAlertsPer24h,

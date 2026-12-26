@@ -11,21 +11,21 @@ final class DatabaseQuotaStore implements QuotaStore {
 
   @override
   Future<int> used(String providerId, String utcDay) async {
-    final row = await (_db.select(_db.providerUsage)
-          ..where((u) => u.providerId.equals(providerId) & u.utcDay.equals(utcDay)))
-        .getSingleOrNull();
+    final row = await (_db.select(
+      _db.providerUsage,
+    )..where((u) => u.providerId.equals(providerId) & u.utcDay.equals(utcDay))).getSingleOrNull();
     return row?.calls ?? 0;
   }
 
   @override
   Future<int> increment(String providerId, String utcDay) => _db.transaction(() async {
-        await (_db.delete(_db.providerUsage)..where((u) => u.utcDay.isSmallerThanValue(utcDay))).go();
-        final calls = await used(providerId, utcDay) + 1;
-        await _db.into(_db.providerUsage).insertOnConflictUpdate(
-              ProviderUsageCompanion.insert(providerId: providerId, utcDay: utcDay, calls: calls),
-            );
-        return calls;
-      });
+    await (_db.delete(_db.providerUsage)..where((u) => u.utcDay.isSmallerThanValue(utcDay))).go();
+    final calls = await used(providerId, utcDay) + 1;
+    await _db
+        .into(_db.providerUsage)
+        .insertOnConflictUpdate(ProviderUsageCompanion.insert(providerId: providerId, utcDay: utcDay, calls: calls));
+    return calls;
+  });
 }
 
 /// Exchange-rate snapshots; keeps the last 30.
@@ -35,37 +35,43 @@ final class ExchangeRateRepository {
   final AppDatabase _db;
 
   Future<void> save(ExchangeRateSnapshot snapshot) => _db.transaction(() async {
-        final day = snapshot.rateDate.toIso();
-        await (_db.delete(_db.exchangeRateSnapshots)
-              ..where((s) => s.source.equals(snapshot.source) & s.rateDate.equals(day)))
-            .go();
-        final id = await _db.into(_db.exchangeRateSnapshots).insert(ExchangeRateSnapshotsCompanion.insert(
-              source: snapshot.source,
-              rateDate: day,
-              fetchedAt: snapshot.fetchedAt,
-            ));
-        for (final entry in snapshot.uahPerUnit.entries) {
-          if (entry.key == Currency.uah) continue;
-          await _db.into(_db.exchangeRates).insert(ExchangeRatesCompanion.insert(
-                snapshotId: id,
-                currency: entry.key.code,
-                numerator: entry.value.numerator.toString(),
-                denominator: entry.value.denominator.toString(),
-              ));
-        }
-        final keep = await (_db.select(_db.exchangeRateSnapshots)
+    final day = snapshot.rateDate.toIso();
+    await (_db.delete(
+      _db.exchangeRateSnapshots,
+    )..where((s) => s.source.equals(snapshot.source) & s.rateDate.equals(day))).go();
+    final id = await _db
+        .into(_db.exchangeRateSnapshots)
+        .insert(
+          ExchangeRateSnapshotsCompanion.insert(source: snapshot.source, rateDate: day, fetchedAt: snapshot.fetchedAt),
+        );
+    for (final entry in snapshot.uahPerUnit.entries) {
+      if (entry.key == Currency.uah) continue;
+      await _db
+          .into(_db.exchangeRates)
+          .insert(
+            ExchangeRatesCompanion.insert(
+              snapshotId: id,
+              currency: entry.key.code,
+              numerator: entry.value.numerator.toString(),
+              denominator: entry.value.denominator.toString(),
+            ),
+          );
+    }
+    final keep =
+        await (_db.select(_db.exchangeRateSnapshots)
               ..orderBy([(s) => OrderingTerm.desc(s.rateDate)])
               ..limit(30))
             .map((s) => s.id)
             .get();
-        await (_db.delete(_db.exchangeRateSnapshots)..where((s) => s.id.isNotIn(keep))).go();
-      });
+    await (_db.delete(_db.exchangeRateSnapshots)..where((s) => s.id.isNotIn(keep))).go();
+  });
 
   Future<ExchangeRateSnapshot?> latest() async {
-    final row = await (_db.select(_db.exchangeRateSnapshots)
-          ..orderBy([(s) => OrderingTerm.desc(s.rateDate)])
-          ..limit(1))
-        .getSingleOrNull();
+    final row =
+        await (_db.select(_db.exchangeRateSnapshots)
+              ..orderBy([(s) => OrderingTerm.desc(s.rateDate)])
+              ..limit(1))
+            .getSingleOrNull();
     if (row == null) return null;
     final rates = await (_db.select(_db.exchangeRates)..where((r) => r.snapshotId.equals(row.id))).get();
     return ExchangeRateSnapshot(

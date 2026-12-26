@@ -33,8 +33,8 @@ final class RestrictedHttp {
     this.timeout = const Duration(seconds: 20),
     this.maxBytes = 1024 * 1024,
     this.userAgent = 'AirMonitor/1.0',
-  })  : _hosts = Set.unmodifiable(allowedHosts),
-        _client = client ?? http.Client();
+  }) : _hosts = Set.unmodifiable(allowedHosts),
+       _client = client ?? http.Client();
 
   final Set<String> _hosts;
   final http.Client _client;

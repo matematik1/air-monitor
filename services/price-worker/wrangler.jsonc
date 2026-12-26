@@ -1,0 +1,28 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "air-monitor-prices",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-12-01",
+  // Without this flag the runtime rejects fetch(..., { redirect: "error" }).
+  "compatibility_flags": ["fetch_redirect_error"],
+  "workers_dev": true,
+  "preview_urls": false,
+  "triggers": { "crons": ["17 3 * * *"] },
+  "vars": { "UPSTREAM_DAILY_CAP": 5000 },
+  // Values are set with `wrangler secret put`, never here.
+  "secrets": { "required": ["TRAVELPAYOUTS_TOKEN", "RATE_LIMIT_SALT"] },
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "air-monitor-prices",
+      // Placeholder for local use. Replace with the id printed by `wrangler d1 create`.
+      "database_id": "00000000-0000-0000-0000-000000000000",
+      "migrations_dir": "migrations"
+    }
+  ],
+  // Invocation logs contain request URLs, so only our own sanitized messages are kept.
+  "observability": {
+    "enabled": true,
+    "logs": { "enabled": true, "invocation_logs": false }
+  }
+}

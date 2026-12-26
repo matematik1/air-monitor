@@ -74,8 +74,10 @@ final class ProviderRegistry {
   }
 
   /// Providers able to answer [criteria] without altering it.
-  List<FlightSearchProvider> eligibleFor(SearchCriteria criteria) =>
-      [for (final p in providers) if (unsupportedReasons(p, criteria).isEmpty) p];
+  List<FlightSearchProvider> eligibleFor(SearchCriteria criteria) => [
+        for (final p in providers)
+          if (unsupportedReasons(p, criteria).isEmpty) p
+      ];
 
   /// Calls [provider] and sanitizes the outcome. Never throws for provider
   /// failures; unexpected exceptions become [ProviderErrorCode.internal].

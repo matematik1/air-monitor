@@ -195,7 +195,8 @@ final class AlertEvaluator {
       suppressAll(SuppressionReason.demoData);
       return AlertEvaluation(suppressed: suppressed);
     }
-    final status = (freshness ?? FreshnessPolicy.forNature(fare.nature)).classify(observedAt: fare.observedAt, now: now);
+    final status =
+        (freshness ?? FreshnessPolicy.forNature(fare.nature)).classify(observedAt: fare.observedAt, now: now);
     if (status != FreshnessStatus.current && status != FreshnessStatus.recent) {
       suppressAll(SuppressionReason.notFresh);
       return AlertEvaluation(suppressed: suppressed);
@@ -221,9 +222,7 @@ final class AlertEvaluator {
       } else {
         final atOrBelow = cmp <= 0;
         nextState = ThresholdState(atOrBelow: atOrBelow, threshold: max);
-        final previouslyBelow = thresholdState != null &&
-            thresholdState.atOrBelow &&
-            thresholdState.threshold == max;
+        final previouslyBelow = thresholdState != null && thresholdState.atOrBelow && thresholdState.threshold == max;
         final kind = isExact ? AlertKind.urgent : AlertKind.alternativeDate;
         final otherKind = isExact ? AlertKind.alternativeDate : AlertKind.urgent;
         suppressed.add((
@@ -246,9 +245,8 @@ final class AlertEvaluator {
           if (!inWindow) {
             suppressed.add((kind, SuppressionReason.outsideAlternativeWindow));
           } else {
-            final cheaper = bestExactDateTotal == null
-                ? true
-                : (_compare(fare.total, bestExactDateTotal, rates, today) ?? 1) < 0;
+            final cheaper =
+                bestExactDateTotal == null ? true : (_compare(fare.total, bestExactDateTotal, rates, today) ?? 1) < 0;
             if (!cheaper) {
               suppressed.add((kind, SuppressionReason.notCheaperThanExactDates));
             } else {
@@ -323,8 +321,7 @@ final class AlertEvaluator {
   }
 
   static int _dropBasisPoints(Money previous, Money current) =>
-      ((BigInt.from(previous.minorUnits - current.minorUnits) * BigInt.from(10000)) ~/
-              BigInt.from(previous.minorUnits))
+      ((BigInt.from(previous.minorUnits - current.minorUnits) * BigInt.from(10000)) ~/ BigInt.from(previous.minorUnits))
           .toInt();
 
   /// Where [actual] sits relative to the user's windows.

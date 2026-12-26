@@ -43,11 +43,9 @@ final class Rational implements Comparable<Rational> {
 
   bool get isPositive => numerator > BigInt.zero;
 
-  Rational operator *(Rational other) =>
-      Rational(numerator * other.numerator, denominator * other.denominator);
+  Rational operator *(Rational other) => Rational(numerator * other.numerator, denominator * other.denominator);
 
-  Rational operator /(Rational other) =>
-      Rational(numerator * other.denominator, denominator * other.numerator);
+  Rational operator /(Rational other) => Rational(numerator * other.denominator, denominator * other.numerator);
 
   /// Rounds half away from zero to the nearest integer.
   BigInt roundHalfAwayFromZero() {
@@ -59,8 +57,7 @@ final class Rational implements Comparable<Rational> {
   }
 
   @override
-  int compareTo(Rational other) =>
-      (numerator * other.denominator).compareTo(other.numerator * denominator);
+  int compareTo(Rational other) => (numerator * other.denominator).compareTo(other.numerator * denominator);
 
   @override
   bool operator ==(Object other) =>

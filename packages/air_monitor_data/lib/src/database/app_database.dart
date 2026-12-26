@@ -6,21 +6,23 @@ import 'tables.dart';
 
 part 'app_database.g.dart';
 
-@DriftDatabase(tables: [
-  Profiles,
-  Watches,
-  AlertRules,
-  PriceObservations,
-  ThresholdStates,
-  NotificationDeliveries,
-  NotificationPrefs,
-  ProviderUsage,
-  SyncQueue,
-  DeviceState,
-  Airports,
-  ExchangeRateSnapshots,
-  ExchangeRates,
-])
+@DriftDatabase(
+  tables: [
+    Profiles,
+    Watches,
+    AlertRules,
+    PriceObservations,
+    ThresholdStates,
+    NotificationDeliveries,
+    NotificationPrefs,
+    ProviderUsage,
+    SyncQueue,
+    DeviceState,
+    Airports,
+    ExchangeRateSnapshots,
+    ExchangeRates,
+  ],
+)
 class AppDatabase extends _$AppDatabase {
   /// Use `openEncryptedExecutor` for real data; tests may pass an
   /// in-memory executor.
@@ -31,14 +33,14 @@ class AppDatabase extends _$AppDatabase {
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
-        onCreate: (m) => m.createAll(),
-        // Future versions: add `from1To2` steps here; never edit v1 tables
-        // in place (AGENTS.md: migrations are append-only, no data loss).
-        onUpgrade: (m, from, to) async {
-          throw UnsupportedError('No migration path from schema $from to $to');
-        },
-        beforeOpen: (details) async {
-          await customStatement('PRAGMA foreign_keys = ON');
-        },
-      );
+    onCreate: (m) => m.createAll(),
+    // Future versions: add `from1To2` steps here; never edit v1 tables
+    // in place (AGENTS.md: migrations are append-only, no data loss).
+    onUpgrade: (m, from, to) async {
+      throw UnsupportedError('No migration path from schema $from to $to');
+    },
+    beforeOpen: (details) async {
+      await customStatement('PRAGMA foreign_keys = ON');
+    },
+  );
 }

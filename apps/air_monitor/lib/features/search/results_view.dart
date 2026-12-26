@@ -1,0 +1,193 @@
+import 'dart:async';
+
+import 'package:air_monitor_core/air_monitor_core.dart';
+import 'package:air_monitor_services/air_monitor_services.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../../app/app_scope.dart';
+import '../../ui/format.dart';
+import '../../ui/links.dart';
+import '../../ui/widgets.dart';
+import 'fare_card.dart';
+
+enum _Sort { price, date }
+
+/// Runs one search and shows results as they arrive.
+class ResultsView extends StatefulWidget {
+  const ResultsView({super.key, required this.criteria, required this.onWatch});
+
+  final SearchCriteria criteria;
+  final ValueChanged<SearchCriteria> onWatch;
+
+  @override
+  State<ResultsView> createState() => _ResultsViewState();
+}
+
+class _ResultsViewState extends State<ResultsView> {
+  StreamSubscription<SearchProgress>? _subscription;
+  SearchProgress? _progress;
+  ExchangeRateSnapshot? _rates;
+  Duration? _throttled;
+  _Sort _sort = _Sort.price;
+  bool _directOnly = false;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) => _start());
+  }
+
+  @override
+  void didUpdateWidget(ResultsView old) {
+    super.didUpdateWidget(old);
+    if (!identical(old.criteria, widget.criteria)) _start();
+  }
+
+  @override
+  void dispose() {
+    _subscription?.cancel();
+    super.dispose();
+  }
+
+  Future<void> _start() async {
+    if (!mounted) return;
+    final services = context.services;
+    await _subscription?.cancel();
+    final wait = services.throttle.tryAcquire();
+    if (!mounted) return;
+    setState(() {
+      _progress = null;
+      _throttled = wait;
+    });
+    if (wait != null) return;
+    unawaited(
+      services.rates.current().then((r) {
+        if (mounted) setState(() => _rates = r);
+      }),
+    );
+    _subscription = services.search
+        .search(widget.criteria, widget.criteria.dateCombinations(today: services.today))
+        .listen((p) {
+          if (mounted) setState(() => _progress = p);
+        });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = context.l10n;
+    final formats = Formats(l10n);
+    final throttled = _throttled;
+    if (throttled != null) {
+      return Notice(
+        l10n.throttled(throttled.inSeconds + 1),
+        tone: NoticeTone.warning,
+        action: TextButton(onPressed: _start, child: Text(l10n.retry)),
+      );
+    }
+    final progress = _progress;
+    if (progress == null)
+      return const Padding(
+        padding: EdgeInsets.all(48),
+        child: Center(child: CircularProgressIndicator()),
+      );
+
+    final cabinUnsupported = progress.total == 0 && context.services.registry.providers.isNotEmpty;
+    final error = progress.errors.values.firstOrNull;
+    final fares = progress.fares
+        .where(
+          (f) =>
+              !_directOnly || (f.offer.itinerary.outbound.stops == 0 && (f.offer.itinerary.inbound?.stops ?? 0) == 0),
+        )
+        .toList();
+    if (_sort == _Sort.date) {
+      fares.sort(
+        (a, b) => a.offer.itinerary.outbound.departure.utc.compareTo(b.offer.itinerary.outbound.departure.utc),
+      );
+    }
+    final done = progress.isDone;
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Text(
+          formats.route(context.services.airports, widget.criteria),
+          style: context.text.headlineSmall?.copyWith(fontWeight: FontWeight.w700),
+        ),
+        const SizedBox(height: 4),
+        Text(
+          '${formats.criteriaDates(widget.criteria)} · ${l10n.passengerCount(widget.criteria.passengers.total)}',
+          style: context.text.bodyMedium?.copyWith(color: context.colors.onSurfaceVariant),
+        ),
+        const SizedBox(height: 14),
+        if (!done) ...[
+          LinearProgressIndicator(value: progress.total == 0 ? null : progress.completed / progress.total),
+          const SizedBox(height: 6),
+          Text(l10n.searchProgress(progress.completed, progress.total), style: context.text.bodySmall),
+          const SizedBox(height: 12),
+        ],
+        if (done && progress.total == 0)
+          Notice(cabinUnsupported ? l10n.errorCabin : l10n.errorSourceOff, tone: NoticeTone.warning)
+        else if (done && error != null)
+          Notice(
+            formats.providerError(error.code),
+            tone: NoticeTone.warning,
+            action: TextButton(onPressed: _start, child: Text(l10n.retry)),
+          ),
+        if (progress.fares.isNotEmpty) ...[
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: [
+              Text(l10n.resultsCount(fares.length), style: context.text.labelLarge),
+              const SizedBox(width: 4),
+              ChoiceChip(
+                label: Text(l10n.sortPrice),
+                selected: _sort == _Sort.price,
+                onSelected: (_) => setState(() => _sort = _Sort.price),
+              ),
+              ChoiceChip(
+                label: Text(l10n.sortDate),
+                selected: _sort == _Sort.date,
+                onSelected: (_) => setState(() => _sort = _Sort.date),
+              ),
+              FilterChip(
+                label: Text(l10n.directOnly),
+                selected: _directOnly,
+                onSelected: (v) => setState(() => _directOnly = v),
+              ),
+            ],
+          ),
+          const SizedBox(height: 12),
+          for (final fare in fares.take(60)) ...[
+            FareCard(fare: fare, rates: _rates, onWatch: () => widget.onWatch(widget.criteria)),
+            const SizedBox(height: 12),
+          ],
+          Text(l10n.priceDisclaimer, style: context.text.bodySmall?.copyWith(color: context.colors.onSurfaceVariant)),
+        ] else if (done)
+          EmptyState(
+            icon: Icons.travel_explore,
+            title: l10n.noResultsTitle,
+            body: l10n.noResultsBody,
+            actions: _manualLinks(context),
+          ),
+      ],
+    );
+  }
+
+  List<Widget> _manualLinks(BuildContext context) {
+    final c = widget.criteria;
+    final dates = DateCombination(c.outbound.date, c.inbound?.date);
+    return [
+      OutlinedButton(
+        onPressed: () => SiteLinks.open(context, ManualSearchLinks.aviasales(c, dates)),
+        child: Text(context.l10n.openAviasales),
+      ),
+      OutlinedButton(
+        onPressed: () =>
+            SiteLinks.open(context, ManualSearchLinks.googleFlights(c, dates, language: context.app.profile.locale)),
+        child: Text(context.l10n.openGoogleFlights),
+      ),
+    ];
+  }
+}
