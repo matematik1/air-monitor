@@ -7,6 +7,7 @@ export default async function () {
   if (messages.length === 0) return;
   const sent = [];
   const blocked = [];
+  let failure;
   for (const m of messages) {
     try {
       await api.sendMessage({
@@ -16,11 +17,21 @@ export default async function () {
       });
       sent.push(m.id);
     } catch (error) {
-      if (!(error instanceof BotApiError)) throw error;
+      if (!(error instanceof BotApiError)) {
+        // What was already sent must still be confirmed, or it goes out twice.
+        failure = error;
+        break;
+      }
       // 403: the user blocked the bot. 400: the chat no longer exists.
       if (error.code === 403 || error.code === 400) blocked.push(m.chat_id);
       else if (error.code === 429) break;
     }
   }
-  await call('bot_ack', { p_sent: sent, p_blocked: blocked });
+  const answer = { p_sent: sent, p_blocked: blocked };
+  try {
+    await call('bot_ack', answer);
+  } catch {
+    await call('bot_ack', answer);
+  }
+  if (failure) throw failure;
 }

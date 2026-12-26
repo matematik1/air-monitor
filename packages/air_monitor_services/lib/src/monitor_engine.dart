@@ -32,6 +32,14 @@ final class WatchCheckResult {
 
   /// The live search answered, but without the flight this watch follows.
   final bool flightMissing;
+
+  WatchCheckResult withLiveProblem(LiveProblem problem) => WatchCheckResult(
+    watchId: watchId,
+    recorded: recorded,
+    alert: alert,
+    error: error,
+    liveProblem: problem,
+  );
 }
 
 enum CheckRefusal { notFound, noProvider, tooSoon }
@@ -80,6 +88,9 @@ final class MonitorEngine {
   /// cheapest other ones.
   static const int maxLivePages = 3;
 
+  /// A failed check is repeated no sooner than this.
+  static const Duration retryInterval = Duration(hours: 1);
+
   /// Regular pass over all active watches that are due. [force] ignores the
   /// interval, e.g. for tests.
   Future<List<WatchCheckResult>> runDue({bool force = false}) async {
@@ -87,12 +98,26 @@ final class MonitorEngine {
     await watches.expireOutdated(today: TravelDate.fromDateTime(now));
     await observations.applyRetention();
     final results = <WatchCheckResult>[];
+    LiveProblem? liveProblem;
     if (search.registry.providers.isEmpty && live == null) return results;
     final interval = live == null ? regularInterval : liveInterval;
     for (final watch in await watches.listActive()) {
       final last = watch.lastSuccessAt;
       if (!force && last != null && now.toUtc().difference(last) < interval) continue;
-      results.add(await _check(watch));
+      final tried = watch.lastCheckedAt;
+      final failed = watch.lastErrorCode != null;
+      if (!force && failed && tried != null && now.toUtc().difference(tried) < retryInterval) continue;
+      // What stopped the live search for one watch stops it for all.
+      final result = await _guarded(watch, useLive: liveProblem == null);
+      liveProblem ??= switch (result.liveProblem) {
+        LiveProblem.unsupported || LiveProblem.noPrices => null,
+        final problem => problem,
+      };
+      results.add(
+        result.liveProblem == null && liveProblem != null && !result.isLive
+            ? result.withLiveProblem(liveProblem)
+            : result,
+      );
     }
     return results;
   }
@@ -111,7 +136,7 @@ final class MonitorEngine {
     if (!retry && last != null && _clock().toUtc().difference(last) < minManualInterval) {
       return (null, CheckRefusal.tooSoon);
     }
-    return (await _check(watch), null);
+    return (await _guarded(watch), null);
   }
 
   /// Stores a price the user saw on the seller's site and applies the same
@@ -142,7 +167,23 @@ final class MonitorEngine {
     return result.toList();
   }
 
-  Future<WatchCheckResult> _check(StoredWatch watch) async {
+  /// One broken watch must not keep the others from being checked.
+  Future<WatchCheckResult> _guarded(StoredWatch watch, {bool useLive = true}) async {
+    try {
+      return await _check(watch, useLive: useLive);
+    } on Object {
+      const error = ProviderErrorCode.internal;
+      await watches.recordCheck(
+        profileId: watch.profileId,
+        watchId: watch.id,
+        checkedAt: _clock().toUtc(),
+        errorCode: error.name,
+      );
+      return WatchCheckResult(watchId: watch.id, recorded: 0, alert: null, error: error);
+    }
+  }
+
+  Future<WatchCheckResult> _check(StoredWatch watch, {required bool useLive}) async {
     SearchProgress? last;
     await for (final progress in search.search(watch.criteria, datesFor(watch))) {
       last = progress;
@@ -151,7 +192,9 @@ final class MonitorEngine {
     final flight = watch.flight;
     bool follows(FoundFare f) => flight == null || flight.matches(f.offer);
     final cached = (progress?.fares ?? const <FoundFare>[]).where(follows).toList();
-    final (confirmed, liveProblem) = await _confirm(watch, cached);
+    final (confirmed, liveProblem) = useLive
+        ? await _confirm(watch, cached)
+        : (const <DateCombination, LiveFound>{}, null);
     final checkedAt = _clock().toUtc();
     ProviderErrorCode? error;
     if (confirmed.isNotEmpty) {
@@ -161,19 +204,13 @@ final class MonitorEngine {
     } else if (progress.fares.isEmpty && progress.errors.isNotEmpty) {
       error = progress.errors.values.first.code;
     }
-    await watches.recordCheck(
-      profileId: watch.profileId,
-      watchId: watch.id,
-      checkedAt: checkedAt,
-      errorCode: error?.name,
-    );
     // Where the live search answered, a price somebody saw earlier no longer
     // counts: it must neither enter the history nor cause an alert.
     final fares = [
       ...cached.where((f) => !confirmed.containsKey(f.query.dates)),
       for (final found in confirmed.values) ...found.fares.where(follows),
     ];
-    return _process(
+    final result = await _process(
       watch,
       _cheapestPerKey(fares),
       error: error,
@@ -181,6 +218,14 @@ final class MonitorEngine {
       isLive: confirmed.isNotEmpty,
       flightMissing: flight != null && confirmed.isNotEmpty && fares.isEmpty,
     );
+    // Last, so that a check counts as done only when its prices are stored.
+    await watches.recordCheck(
+      profileId: watch.profileId,
+      watchId: watch.id,
+      checkedAt: checkedAt,
+      errorCode: error?.name,
+    );
+    return result;
   }
 
   /// Asks the live search about the dates the user chose and, when a cached
@@ -286,7 +331,13 @@ final class MonitorEngine {
     }
 
     // One message per check: the most important kind, then the lowest price.
+    // A cached find repeats until somebody searches again; what was already
+    // reported must not hide something new.
     AlertKind? alert;
+    if (fired.isNotEmpty) {
+      final known = await deliveries.knownKeys(watch.id);
+      fired.removeWhere((f) => known.contains(f.$1.idempotencyKey));
+    }
     if (fired.isNotEmpty) {
       fired.sort((a, b) {
         final byKind = a.$1.kind.index.compareTo(b.$1.kind.index);

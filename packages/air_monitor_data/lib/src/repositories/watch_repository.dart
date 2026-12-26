@@ -108,7 +108,7 @@ final class WatchRepository {
       innerJoin(_db.alertRules, _db.alertRules.watchId.equalsExp(_db.watches.id)),
     ])..where(_db.watches.id.equals(watchId) & _db.watches.profileId.equals(profileId));
     final row = await query.getSingleOrNull();
-    return row == null ? null : _map(row.readTable(_db.watches), row.readTable(_db.alertRules));
+    return row == null ? null : mapWatch(row.readTable(_db.watches), row.readTable(_db.alertRules));
   }
 
   Future<List<StoredWatch>> listForProfile(String profileId) async {
@@ -117,7 +117,7 @@ final class WatchRepository {
           ..where(_db.watches.profileId.equals(profileId))
           ..orderBy([OrderingTerm.asc(_db.watches.createdAt)]);
     final rows = await query.get();
-    return [for (final r in rows) _map(r.readTable(_db.watches), r.readTable(_db.alertRules))];
+    return [for (final r in rows) mapWatch(r.readTable(_db.watches), r.readTable(_db.alertRules))];
   }
 
   /// Changes status; resuming respects the active-watch limit.
@@ -141,7 +141,8 @@ final class WatchRepository {
   }
 
   /// Records the outcome of a check. A failure updates [lastCheckedAt] and
-  /// the error code but never [lastSuccessAt].
+  /// the error code but never [lastSuccessAt]. `updatedAt` stays: it orders
+  /// the user's own edits between devices, and a check is not one.
   Future<bool> recordCheck({
     required String profileId,
     required String watchId,
@@ -155,7 +156,6 @@ final class WatchRepository {
             lastCheckedAt: Value(at),
             lastSuccessAt: errorCode == null ? Value(at) : const Value.absent(),
             lastErrorCode: Value(errorCode),
-            updatedAt: Value(_clock().toUtc()),
           ),
         );
     return updated == 1;
@@ -209,7 +209,7 @@ final class WatchRepository {
     final rows = await (_db.select(_db.watches).join([
       innerJoin(_db.alertRules, _db.alertRules.watchId.equalsExp(_db.watches.id)),
     ])..where(_db.watches.status.equalsValue(WatchStatus.active))).get();
-    return [for (final r in rows) _map(r.readTable(_db.watches), r.readTable(_db.alertRules))];
+    return [for (final r in rows) mapWatch(r.readTable(_db.watches), r.readTable(_db.alertRules))];
   }
 
   Stream<List<StoredWatch>> watchForProfile(String profileId) {
@@ -218,7 +218,7 @@ final class WatchRepository {
           ..where(_db.watches.profileId.equals(profileId))
           ..orderBy([OrderingTerm.asc(_db.watches.createdAt)]);
     return query.watch().map(
-      (rows) => [for (final r in rows) _map(r.readTable(_db.watches), r.readTable(_db.alertRules))],
+      (rows) => [for (final r in rows) mapWatch(r.readTable(_db.watches), r.readTable(_db.alertRules))],
     );
   }
 
@@ -287,7 +287,9 @@ final class WatchRepository {
   static PlaceCode _place(PlaceKind kind, String code) =>
       kind == PlaceKind.airport ? PlaceCode.airport(code) : PlaceCode.city(code);
 
-  static StoredWatch _map(WatchRow w, AlertRuleRow r) {
+  /// Throws when the rows hold values this version cannot represent; synced
+  /// rows are checked with it before they are stored.
+  static StoredWatch mapWatch(WatchRow w, AlertRuleRow r) {
     final inboundDate = w.inboundDate;
     final criteria = SearchCriteria(
       origin: _place(w.originKind, w.originCode),

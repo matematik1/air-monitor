@@ -629,5 +629,45 @@
   "sourceGoogleHint": "The app opens the Google Flights page on your device. Google receives the route, dates, number of passengers and your IP address.",
   "checkDoneLive": "Done: this is the current price",
   "watchFlight": "Watch this flight",
-  "flightMissing": "Google Flights does not list this flight now. We will check again later."
+  "flightMissing": "Google Flights does not list this flight now. We will check again later.",
+  "liveNoPrices": "There are flights, but Google Flights shows no prices for them. Try the site.",
+  "liveNoDirect": "No direct flights on these dates.",
+  "liveShowAll": "Show all",
+  "liveEarlier": "Google Flights, checked {ago}",
+  "@liveEarlier": {
+    "placeholders": {
+      "ago": {
+        "type": "String"
+      }
+    }
+  },
+  "liveRefresh": "Refresh",
+  "liveBest": "Cheapest now: {price}, {airline}, {time}",
+  "@liveBest": {
+    "placeholders": {
+      "price": {
+        "type": "String"
+      },
+      "airline": {
+        "type": "String"
+      },
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "liveBestRound": "Cheapest round trip on one ticket: {price}, {airline}, {time}",
+  "@liveBestRound": {
+    "placeholders": {
+      "price": {
+        "type": "String"
+      },
+      "airline": {
+        "type": "String"
+      },
+      "time": {
+        "type": "String"
+      }
+    }
+  }
 }

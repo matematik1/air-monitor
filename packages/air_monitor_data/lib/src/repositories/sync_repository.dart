@@ -1,6 +1,9 @@
 import 'package:drift/drift.dart';
+import 'package:drift/isolate.dart' show DriftRemoteException;
+import 'package:sqlite3/sqlite3.dart' show SqliteException;
 
 import '../database/app_database.dart';
+import 'watch_repository.dart';
 
 /// Cloud form of one record. [data] holds only fields the other devices
 /// need; ids of local profiles, secrets and channel contacts are left out.
@@ -22,6 +25,10 @@ final class SyncRepository {
   SyncRepository(this._db);
 
   final AppDatabase _db;
+  static const _utc = _UtcSerializer();
+
+  /// Each device checks prices itself, so these never travel.
+  static const _ownToDevice = {'lastCheckedAt', 'lastSuccessAt', 'lastErrorCode'};
 
   Future<SyncRecord?> watch(String profileId, String id) async {
     final row = await (_db.select(
@@ -35,7 +42,7 @@ final class SyncRepository {
       data: {
         'watch': row.toJson()
           ..remove('profileId')
-          ..remove('lastErrorCode'),
+          ..removeWhere((key, _) => _ownToDevice.contains(key)),
         'rule': rule.toJson(),
       },
     );
@@ -82,9 +89,20 @@ final class SyncRepository {
         ...record.data['watch'] as Map<String, dynamic>,
         'id': record.id,
         'profileId': profileId,
-        'lastErrorCode': local?.lastErrorCode,
-      }).copyWith(updatedAt: record.updatedAt);
-      final rule = AlertRuleRow.fromJson({...record.data['rule'] as Map<String, dynamic>, 'watchId': record.id});
+        // Older versions still send them.
+        for (final key in _ownToDevice) key: null,
+      }, serializer: _utc).copyWith(
+        updatedAt: record.updatedAt.toUtc(),
+        lastCheckedAt: Value(local?.lastCheckedAt?.toUtc()),
+        lastSuccessAt: Value(local?.lastSuccessAt?.toUtc()),
+        lastErrorCode: Value(local?.lastErrorCode),
+      );
+      final rule = AlertRuleRow.fromJson(
+        {...record.data['rule'] as Map<String, dynamic>, 'watchId': record.id},
+        serializer: _utc,
+      );
+      // A record this version cannot show must not hide all the others.
+      WatchRepository.mapWatch(watch, rule);
       await _db.into(_db.watches).insertOnConflictUpdate(watch);
       await _db.into(_db.alertRules).insertOnConflictUpdate(rule);
       return true;
@@ -107,7 +125,7 @@ final class SyncRepository {
         'watchId': watch.id,
         'profileId': profileId,
         'pinnedAt': record.pinnedAt?.millisecondsSinceEpoch,
-      });
+      }, serializer: _utc);
       await _db.into(_db.priceObservations).insertOnConflictUpdate(row);
       return true;
     }),
@@ -125,7 +143,7 @@ final class SyncRepository {
             ...record.data,
             'profileId': profileId,
             'updatedAt': record.updatedAt.millisecondsSinceEpoch,
-          }),
+          }, serializer: _utc),
         );
     return true;
   });
@@ -140,6 +158,38 @@ final class SyncRepository {
       return false;
     } on FormatException {
       return false;
+    } on StateError {
+      return false;
+    } on InvalidDataException {
+      return false;
+    } on SqliteException catch (e) {
+      if (e.resultCode != _constraint) rethrow;
+      return false;
+    } on DriftRemoteException catch (e) {
+      final cause = e.remoteCause;
+      if (cause is! InvalidDataException && !(cause is SqliteException && cause.resultCode == _constraint)) rethrow;
+      return false;
     }
   }
+
+  /// SQLite's primary result code for a violated constraint. A lock or a disk
+  /// error is not the record's fault and stops the sync instead.
+  static const int _constraint = 19;
+}
+
+/// Reads instants as UTC. Dates are stored as text and ordered as text, so a
+/// local time among them would break the order.
+final class _UtcSerializer extends ValueSerializer {
+  const _UtcSerializer();
+
+  static const _base = ValueSerializer.defaults();
+
+  @override
+  T fromJson<T>(dynamic json) {
+    final value = _base.fromJson<T>(json);
+    return value is DateTime ? value.toUtc() as T : value;
+  }
+
+  @override
+  dynamic toJson<T>(T value) => _base.toJson<T>(value);
 }

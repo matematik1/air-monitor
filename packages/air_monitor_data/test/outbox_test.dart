@@ -111,13 +111,24 @@ void main() {
       channels: {NotificationChannel.system},
     );
     for (var attempt = 1; attempt <= DeliveryRepository.maxAttempts; attempt++) {
-      final due = await outbox.due();
+      final due = await outbox.due(channels: NotificationChannel.values.toSet());
       expect(due, hasLength(1), reason: 'attempt $attempt');
       await outbox.markFailed(due.single, 'offline');
-      expect(await outbox.due(), isEmpty);
-      now = now.add(const Duration(hours: 11));
+      expect(await outbox.due(channels: NotificationChannel.values.toSet()), isEmpty);
+      now = now.add(const Duration(hours: 3));
     }
-    expect(await outbox.due(), isEmpty);
+    expect(await outbox.due(channels: NotificationChannel.values.toSet()), isEmpty);
+  });
+
+  test('alerts of a missing channel wait, but not longer than a day', () async {
+    final w = await newWatch(guest.id);
+    final o = await observation(w.id);
+    const both = {NotificationChannel.system, NotificationChannel.telegram};
+    await outbox.enqueue(profileId: guest.id, decision: decision(w.id), observationId: o, channels: both);
+    expect(await outbox.due(channels: {NotificationChannel.system}), hasLength(1));
+    expect(await outbox.due(channels: both), hasLength(2));
+    now = now.add(const Duration(hours: 25));
+    expect(await outbox.due(channels: both), isEmpty);
   });
 
   test('quiet hours postpone, also over midnight', () {

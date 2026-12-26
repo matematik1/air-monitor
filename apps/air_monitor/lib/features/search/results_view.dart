@@ -35,9 +35,13 @@ class _ResultsViewState extends State<ResultsView> {
   /// Dates that have a live answer; cached prices for them are history.
   DateCombination? _confirmed;
 
+  /// Moves the ages on the cards, so that no price stays "just now".
+  late final Timer _clock;
+
   @override
   void initState() {
     super.initState();
+    _clock = Timer.periodic(const Duration(minutes: 1), (_) => setState(() {}));
     WidgetsBinding.instance.addPostFrameCallback((_) => _start());
   }
 
@@ -49,6 +53,7 @@ class _ResultsViewState extends State<ResultsView> {
 
   @override
   void dispose() {
+    _clock.cancel();
     _subscription?.cancel();
     super.dispose();
   }
@@ -131,17 +136,29 @@ class _ResultsViewState extends State<ResultsView> {
           style: context.text.bodyMedium?.copyWith(color: context.colors.onSurfaceVariant),
         ),
         const SizedBox(height: 14),
+        if (hasLive || cached.isNotEmpty) ...[
+          Align(
+            alignment: Alignment.centerLeft,
+            child: FilterChip(
+              label: Text(l10n.directOnly),
+              selected: _directOnly,
+              onSelected: (v) => setState(() => _directOnly = v),
+            ),
+          ),
+          const SizedBox(height: 14),
+        ],
         if (hasLive) ...[
           LiveSection(
             criteria: widget.criteria,
             rates: _rates,
             directOnly: _directOnly,
             onWatch: (fare) => widget.onWatch(widget.criteria, fare),
+            onShowAll: () => setState(() => _directOnly = false),
             onAnswer: (dates) {
               if (mounted) setState(() => _confirmed = dates);
             },
           ),
-          if (!done || cached.isNotEmpty) ...[
+          if (cached.isNotEmpty) ...[
             Semantics(
               header: true,
               child: Text(l10n.foundEarlier, style: context.text.titleMedium?.copyWith(fontWeight: FontWeight.w700)),
@@ -155,7 +172,7 @@ class _ResultsViewState extends State<ResultsView> {
           Text(l10n.searchProgress(progress.completed, progress.total), style: context.text.bodySmall),
           const SizedBox(height: 12),
         ],
-        if (done && progress.total == 0)
+        if (done && progress.total == 0 && !hasLive)
           Notice(cabinUnsupported ? l10n.errorCabin : l10n.errorSourceOff, tone: NoticeTone.warning)
         else if (done && error != null)
           Notice(
@@ -180,11 +197,6 @@ class _ResultsViewState extends State<ResultsView> {
                 label: Text(l10n.sortDate),
                 selected: _sort == _Sort.date,
                 onSelected: (_) => setState(() => _sort = _Sort.date),
-              ),
-              FilterChip(
-                label: Text(l10n.directOnly),
-                selected: _directOnly,
-                onSelected: (v) => setState(() => _directOnly = v),
               ),
             ],
           ),

@@ -1,35 +1,34 @@
 import '../provider/fare_offer.dart';
 
-/// The one outbound flight a watch follows, e.g. `FR2204`.
+/// The one way out a watch follows: a flight such as `FR2204`, or a chain of
+/// connecting flights such as `LH1365-LH400`.
 ///
-/// Airlines move departure times by some minutes, so a flight is recognised
-/// by its designator; the date belongs to the search criteria.
+/// Airlines move departure times by some minutes, so flights are recognised
+/// by their designators; the date belongs to the search criteria.
 final class FlightChoice {
-  FlightChoice(this.carrier, this.number) {
-    if (!_carrier.hasMatch(carrier)) throw FormatException('Not an airline code', carrier);
-    if (!_number.hasMatch(number)) throw FormatException('Not a flight number', number);
+  FlightChoice(List<String> flights) : flights = List.unmodifiable(flights) {
+    if (flights.isEmpty || flights.length > 6 || !flights.every(_flight.hasMatch)) {
+      throw FormatException('Not a flight', flights.join('-'));
+    }
   }
 
-  /// Reads the stored form, `FR2204`.
-  factory FlightChoice.parse(String code) =>
-      code.length < 3 ? throw FormatException('Not a flight', code) : FlightChoice(code.substring(0, 2), code.substring(2));
+  /// Reads the stored form, see [code].
+  factory FlightChoice.parse(String code) => FlightChoice(code.split('-'));
 
-  /// The flight of [offer], or `null` when its source did not name it or
-  /// the offer is not one flight but two separate tickets.
+  /// The flights of [offer], or `null` when its source did not name all of
+  /// them or the offer is not one ticket but two.
   static FlightChoice? of(FareOffer offer) {
-    final leg = offer.itinerary.outbound;
-    final number = leg.segments.first.flightNumber;
-    if (number == null || leg.isUnspecified || offer.isSplitTicket) return null;
-    return FlightChoice(leg.segments.first.carrier, number);
+    final flights = offer.itinerary.outbound.flights;
+    return flights == null || offer.isSplitTicket ? null : FlightChoice(flights);
   }
 
-  static final RegExp _carrier = RegExp(r'^[A-Z0-9]{2}$');
-  static final RegExp _number = RegExp(r'^\d{1,4}[A-Z]?$');
+  static final RegExp _flight = RegExp(r'^[A-Z0-9]{2}\d{1,4}[A-Z]?$');
 
-  final String carrier;
-  final String number;
+  final List<String> flights;
 
-  String get code => '$carrier$number';
+  String get carrier => flights.first.substring(0, 2);
+
+  String get code => flights.join('-');
 
   bool matches(FareOffer offer) => of(offer) == this;
 
@@ -39,6 +38,7 @@ final class FlightChoice {
   @override
   int get hashCode => code.hashCode;
 
+  /// `FR 2204`, `LH 1365 + LH 400`.
   @override
-  String toString() => '$carrier $number';
+  String toString() => flights.map((f) => '${f.substring(0, 2)} ${f.substring(2)}').join(' + ');
 }

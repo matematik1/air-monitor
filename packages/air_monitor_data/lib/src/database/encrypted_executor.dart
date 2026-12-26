@@ -27,6 +27,10 @@ final class DatabaseOpenFailure implements Exception {
   String toString() => 'DatabaseOpenFailure(${problem.name})';
 }
 
+// Primary result codes of SQLite.
+const int _corrupt = 11;
+const int _notADatabase = 26;
+
 final RegExp _hexKey = RegExp(r'^[0-9a-f]{64}$');
 
 /// Applies the key and fails closed. Must run before any other statement on
@@ -45,15 +49,21 @@ void applyEncryption(Database db, String hexKey) {
 
   db.execute("PRAGMA hexkey = '$hexKey';");
 
-  // Reading the schema decrypts page 1; a wrong key fails here.
+  // The app and the background worker may use the file at the same time.
+  // Set first: the check below must wait for a lock, not fail on it.
+  db.execute('PRAGMA busy_timeout = 8000;');
+
+  // Reading the schema decrypts page 1; a wrong key fails here. Other errors
+  // (a lock, a full disk) say nothing about the key and are passed on, so
+  // that the user is never offered a reset because of them.
   try {
     db.select('SELECT count(*) FROM sqlite_master');
-  } on SqliteException {
-    throw const DatabaseOpenFailure(DatabaseOpenProblem.wrongKeyOrCorrupt);
+  } on SqliteException catch (e) {
+    if (e.resultCode == _notADatabase || e.resultCode == _corrupt) {
+      throw const DatabaseOpenFailure(DatabaseOpenProblem.wrongKeyOrCorrupt);
+    }
+    rethrow;
   }
-
-  // The app and the background worker may use the file at the same time.
-  db.execute('PRAGMA busy_timeout = 8000;');
   db.execute('PRAGMA foreign_keys = ON;');
   db.execute('PRAGMA journal_mode = WAL;');
   db.execute('PRAGMA secure_delete = ON;');

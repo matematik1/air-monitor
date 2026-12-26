@@ -1,9 +1,12 @@
+import 'dart:async';
+
 import 'package:air_monitor_data/air_monitor_data.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../app/app_scope.dart';
 import '../../ui/format.dart';
 import '../../ui/widgets.dart';
+import '../live/live_views.dart';
 import 'watch_detail_screen.dart';
 import 'watch_summary.dart';
 
@@ -37,6 +40,10 @@ class WatchesScreen extends StatelessWidget {
         return PageBody(
           children: [
             PageTitle(l10n.navWatches, trailing: Tag(l10n.watchesLimit(active, max))),
+            LiveStatusNotice(
+              criteria: watches.first.criteria,
+              onRetry: () => unawaited(AppScope.read(context).runMonitor(force: true)),
+            ),
             for (final watch in watches) ...[_WatchCard(watch: watch), const SizedBox(height: 12)],
           ],
         );

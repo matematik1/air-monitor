@@ -187,8 +187,7 @@ class FareCard extends StatelessWidget {
     };
     final airlines = carriers.map(AirlineDirectory.nameOf).toSet().join(', ');
     if (fare.offer.nature == PriceNature.liveQuote && !fare.offer.isDemo) {
-      final first = itinerary.outbound.segments.first;
-      return [airlines, if (first.flightNumber case final number?) '${first.carrier} $number'].join(' · ');
+      return [airlines, ?FlightChoice.of(fare.offer)?.toString()].join(' · ');
     }
     final seller = fare.offer.seller.sellerName;
     return [

@@ -52,6 +52,8 @@ class _ConsentScreenState extends State<_ConsentScreen> {
         },
         onPageFinished: (url) {
           if (_done || !mounted || !BrowserRules.isResultPage(url)) return;
+          // Already leaving: popping now would close the page below.
+          if (ModalRoute.of(context)?.isCurrent != true) return;
           _done = true;
           Navigator.of(context).pop(true);
         },

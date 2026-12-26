@@ -59,6 +59,10 @@ final class TelegramService implements AlertChannel {
 
   @override
   Future<void> send(AlertMessage message) async {
+    // The outbox holds alerts of every profile on this device; only those of
+    // the signed-in account may go to its chat.
+    final user = _client.auth.currentUser?.id;
+    if (user == null || user != message.accountId) throw const ChannelFailure('signed_out', permanent: true);
     final String status;
     try {
       status = await _client.rpc<String>(

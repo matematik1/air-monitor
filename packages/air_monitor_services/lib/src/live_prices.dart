@@ -22,6 +22,9 @@ enum LiveProblem {
   /// The page opened, but its data was not what we expect.
   unreadable,
 
+  /// Flights are listed, but without prices.
+  noPrices,
+
   unsupported,
 
   /// Switched off in settings.
@@ -98,6 +101,7 @@ final class GoogleFlightsLive implements LivePrices {
     QuotaStore? quota,
     PauseStore? pause,
     this.isEnabled,
+    this.onStatus,
     this.language = _defaultLanguage,
     this.minGap = const Duration(seconds: 4),
     this.cacheFor = const Duration(minutes: 10),
@@ -118,6 +122,9 @@ final class GoogleFlightsLive implements LivePrices {
   final QuotaStore _quota;
   final PauseStore _pause;
   final Future<bool> Function()? isEnabled;
+
+  /// Told after every attempt: the problem, or `null` when it worked.
+  final Future<void> Function(LiveProblem? problem)? onStatus;
   final String Function() language;
   final Duration minGap;
   final Duration cacheFor;
@@ -153,6 +160,16 @@ final class GoogleFlightsLive implements LivePrices {
   }
 
   Future<LiveResult> _open(ProviderQuery query, String key) async {
+    final result = await _attempt(query, key);
+    try {
+      await onStatus?.call(result is LiveFailed ? result.problem : null);
+    } on Exception {
+      // The status is only a hint; the answer itself matters more.
+    }
+    return result;
+  }
+
+  Future<LiveResult> _attempt(ProviderQuery query, String key) async {
     try {
       if (!(await isEnabled?.call() ?? true)) return const LiveFailed(LiveProblem.off);
       final until = await _pause.read();
@@ -164,17 +181,19 @@ final class GoogleFlightsLive implements LivePrices {
         final wait = minGap - _clock().difference(last);
         if (wait > Duration.zero) await _delay(wait);
       }
-      await _quota.increment(providerId, day);
       _lastPage = _clock();
       final uri = GoogleFlightsLink.build(query.criteria, query.dates, language: language());
       final page = await _loader.load(uri);
+      // Only pages that Google really served count.
+      await _quota.increment(providerId, day);
       final problem = _problemOf(page);
       if (problem == LiveProblem.paused) await _pause.write(_clock().add(pauseAfterBlock));
       if (problem != null) return LiveFailed(problem);
       final now = _clock();
-      final fares = GoogleFlightsPage.parse(page.data!, query: query, page: uri, observedAt: now);
-      if (fares == null) return const LiveFailed(LiveProblem.unreadable);
-      final found = LiveFound(query: query, fares: fares, observedAt: now, page: uri);
+      final parsed = GoogleFlightsPage.parse(page.data!, query: query, page: uri, observedAt: now);
+      if (parsed == null) return const LiveFailed(LiveProblem.unreadable);
+      if (parsed.fares.isEmpty && parsed.unpriced > 0) return const LiveFailed(LiveProblem.noPrices);
+      final found = LiveFound(query: query, fares: parsed.fares, observedAt: now, page: uri);
       _recent.removeWhere((_, v) => now.difference(v.observedAt) >= cacheFor);
       return _recent[key] = found;
     } on Exception {
@@ -201,9 +220,9 @@ abstract final class GoogleFlightsPage {
   static final RegExp _carrier = RegExp(r'^[A-Z0-9]{2}$');
   static final RegExp _number = RegExp(r'^\d{1,4}[A-Z]?$');
 
-  /// `null` when the page is not in the expected format. An empty list means
-  /// Google answered that there are no flights.
-  static List<FoundFare>? parse(
+  /// `null` when the page is not in the expected format. No fares and nothing
+  /// `unpriced` means Google answered that there are no flights.
+  static ({List<FoundFare> fares, int unpriced})? parse(
     String data, {
     required ProviderQuery query,
     required Uri page,
@@ -221,6 +240,7 @@ abstract final class GoogleFlightsPage {
     final to = GoogleFlightsLink.airportsOf(query.criteria.destination).toSet();
     final fares = <String, FoundFare>{};
     var priced = 0;
+    var unpriced = 0;
     for (final group in json) {
       // A list that is absent is null; a present one wraps its rows once more.
       if (group == null) continue;
@@ -229,18 +249,24 @@ abstract final class GoogleFlightsPage {
       if (rows == null) continue;
       if (rows is! List) return null;
       for (final row in rows.take(200)) {
-        if (_at(row, [1, 0, 1]) == null) continue; // sold out or price unknown
+        if (_at(row, [1, 0, 1]) == null) {
+          unpriced++; // sold out or price unknown
+          continue;
+        }
         priced++;
         final fare = _fare(row, query, page, observedAt, from, to);
         if (fare == null) continue;
         final leg = fare.offer.itinerary.outbound;
-        final key = '${leg.signature}|${leg.duration.inMinutes}';
+        final key = '${leg.flights}|${leg.signature}|${leg.duration.inMinutes}';
         final known = fares[key];
         if (known == null || fare.offer.price.total < known.offer.price.total) fares[key] = fare;
       }
     }
     if (priced > 0 && fares.isEmpty) return null;
-    return fares.values.toList()..sort((a, b) => a.offer.price.total.compareTo(b.offer.price.total));
+    return (
+      fares: fares.values.toList()..sort((a, b) => a.offer.price.total.compareTo(b.offer.price.total)),
+      unpriced: unpriced,
+    );
   }
 
   static FoundFare? _fare(
@@ -274,12 +300,19 @@ abstract final class GoogleFlightsPage {
     final number = _at(segments.first, [22, 1]);
     if (carrier is! String || !_carrier.hasMatch(carrier)) return null;
     final flight = '$number';
+    final flights = _flights(segments);
 
-    // Only local clocks are given. The departure clock is kept as it is and
-    // the arrival offset is the difference left after the known duration.
-    final arrivalUtc = departure.add(Duration(minutes: minutes));
-    final offset = arrival.difference(arrivalUtc).inMinutes;
-    if (offset < -12 * 60 || offset > 14 * 60) return null;
+    // Only local clocks and the duration are given, so only the difference
+    // between the two zones is known. It is split so that both offsets are
+    // possible ones; the local clocks and the duration stay exact.
+    final shift = arrival.difference(departure).inMinutes - minutes;
+    if (shift.abs() > _widestShift) return null;
+    final fromOffset = shift > _eastmost
+        ? _eastmost - shift
+        : shift < _westmost
+        ? _westmost - shift
+        : 0;
+    final departureUtc = departure.subtract(Duration(minutes: fromOffset));
 
     final back = query.dates.inbound;
     return FoundFare(
@@ -296,10 +329,14 @@ abstract final class GoogleFlightsPage {
               flightNumber: _number.hasMatch(flight) ? flight : null,
               from: origin,
               to: destination,
-              departure: ScheduledTime(utc: departure, utcOffsetMinutes: 0),
-              arrival: ScheduledTime(utc: arrivalUtc, utcOffsetMinutes: offset),
+              departure: ScheduledTime(utc: departureUtc, utcOffsetMinutes: fromOffset),
+              arrival: ScheduledTime(
+                utc: departureUtc.add(Duration(minutes: minutes)),
+                utcOffsetMinutes: fromOffset + shift,
+              ),
             ),
             stops: segments.length - 1,
+            flights: flights,
           ),
           // The total already includes the cheapest way back; which flight
           // that is, the user chooses on the page.
@@ -319,6 +356,22 @@ abstract final class GoogleFlightsPage {
         observedAt: observedAt,
       ),
     );
+  }
+
+  static const int _westmost = -12 * 60;
+  static const int _eastmost = 14 * 60;
+  static const int _widestShift = _eastmost - _westmost;
+
+  /// Designators of all segments, or `null` when one is missing.
+  static List<String>? _flights(List<Object?> segments) {
+    final result = <String>[];
+    for (final segment in segments) {
+      final carrier = _at(segment, [22, 0]);
+      final number = '${_at(segment, [22, 1])}';
+      if (carrier is! String || !_carrier.hasMatch(carrier) || !_number.hasMatch(number)) return null;
+      result.add('$carrier$number');
+    }
+    return result;
   }
 
   static Object? _at(Object? value, List<int> path) {

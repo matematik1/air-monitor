@@ -38,6 +38,10 @@ select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-0000000
 insert into results values
   ('stranger could not change it', (select data->>'n' = '1' and deleted_at is null from public.watches)),
   ('stranger could not add history', (select count(*) = 1 from public.observations));
+select public.push_watch('10000000-0000-4000-8000-000000000001', '{}', now() - interval '3 hours', true);
+insert into results values
+  ('older deletion changes nothing', (select deleted_at is null from public.watches)
+    and (select count(*) = 1 from public.observations));
 select public.push_watch('10000000-0000-4000-8000-000000000001', '{}', now(), true);
 insert into results values
   ('deletion leaves an empty tombstone', (select data = '{}' and deleted_at is not null from public.watches)),

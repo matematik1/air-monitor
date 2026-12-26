@@ -90,15 +90,28 @@ final class BrowserPageLoader implements PageLoader {
           : NavigationDecision.prevent,
       onPageFinished: (url) => _finished = url != 'about:blank',
       onWebResourceError: (error) {
-        if (error.isForMainFrame ?? false) _failed = true;
+        // Windows reports only the page itself and leaves the flag out.
+        final url = error.url;
+        final isPage = url == null || (url != 'about:blank' && BrowserRules.isAllowed(url));
+        if (isPage && (error.isForMainFrame ?? Platform.isWindows)) _failed = true;
       },
     ),
   );
 
+  /// The browser may be busy updating itself; a failed start is not kept.
+  Future<WebViewController> _open() async {
+    try {
+      return await (_browser ??= _create()).timeout(timeout);
+    } on Object {
+      _browser = null;
+      rethrow;
+    }
+  }
+
   @override
   Future<LoadedPage> load(Uri page) async {
     if (!BrowserRules.isAllowed(page.toString())) throw ArgumentError.value(page, 'page');
-    final browser = await (_browser ??= _create());
+    final browser = await _open();
     await _quietly(browser.runJavaScript(_markOld));
     _finished = false;
     _failed = false;

@@ -83,6 +83,8 @@ function parseTicket(item: Item, query: FareQuery, now: number): Fare | null {
   const returnTransfers = isRoundTrip
     ? integerUpTo(item["return_transfers"], 0, MAX_TRANSFERS)
     : null;
+  // Unknown is not "direct".
+  if (isRoundTrip && returnTransfers === null) return null;
 
   const rawFlightNumber = item["flight_number"];
   const path = safePath(item["link"]);

@@ -191,10 +191,15 @@ final class AppController extends ChangeNotifier {
       if (results.any((r) => r.error == null)) {
         await services.device.writeTime(DeviceStateRepository.lastMonitorSuccess, now);
       }
-      await dispatcher.flush();
     } on Object {
       // Details stay out of the UI; the last successful check time does not
       // move, so the user sees that something is wrong.
+    }
+    try {
+      // Also after a failed check: earlier alerts may still be waiting.
+      await dispatcher.flush();
+    } on Object {
+      // Tried again on the next pass.
     } finally {
       _checking = false;
       notifyListeners();

@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:io' show IOException;
 
 import 'package:http/http.dart' as http;
 
@@ -74,6 +75,9 @@ final class RestrictedHttp {
         seconds == null || seconds < 0 ? null : Duration(seconds: seconds),
       );
     } on http.ClientException {
+      throw const HttpFailure(HttpProblem.network);
+    } on IOException {
+      // TLS errors and a connection lost inside the body arrive as they are.
       throw const HttpFailure(HttpProblem.network);
     }
   }

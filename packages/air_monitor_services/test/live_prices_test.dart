@@ -85,7 +85,7 @@ void main() {
   final now = DateTime.utc(2026, 12, 26, 18);
   final uri = Uri.parse('https://www.google.com/travel/flights?tfs=x');
   List<FoundFare>? parse(String data, [ProviderQuery? q]) =>
-      GoogleFlightsPage.parse(data, query: q ?? query(), page: uri, observedAt: now);
+      GoogleFlightsPage.parse(data, query: q ?? query(), page: uri, observedAt: now)?.fares;
 
   group('page', () {
     test('reads price, flight, local times and duration, cheapest first', () {
@@ -116,6 +116,27 @@ void main() {
       expect(leg.duration.inMinutes, 184);
     });
 
+    test('keeps clocks and duration when the zones are far apart', () {
+      for (final (departs, arrives, day, minutes) in [
+        ([17], [10], 30, 600), // Tokyo to Los Angeles: lands "before" take-off
+        ([22, 30], [8, 40], 32, 910), // Los Angeles to Sydney: two days later
+      ]) {
+        final arrivalDay = day == 32 ? [2027, 2, 1] : [2027, 1, day];
+        final leg = parse(
+          page([row(departs: departs, arrives: arrives, arrivalDate: arrivalDay, minutes: minutes)]),
+        )!.single.offer.itinerary.outbound;
+        expect(leg.departure.airportLocal.hour, departs.first);
+        expect(leg.arrival.airportLocal, DateTime.utc(arrivalDay[0], arrivalDay[1], arrivalDay[2], arrives.first, arrives.length > 1 ? arrives[1] : 0));
+        expect(leg.duration.inMinutes, minutes);
+      }
+    });
+
+    test('names every flight of a connection and keeps connections apart', () {
+      final fares = parse(page([row(via: 'VIE', number: '10'), row(via: 'VIE', number: '10', minutes: 500, price: 20)]))!;
+      expect(fares.map((f) => FlightChoice.of(f.offer)?.code), ['FR10-FR10', 'FR10-FR10']);
+      expect(parse(page([row(number: null)]))!.single.offer.itinerary.outbound.flights, isNull);
+    });
+
     test('the total is for the whole group and is not an estimate', () {
       final price = parse(page([row(price: 152)]), query(adults: 4))!.single.offer.price;
       expect((price.total.toDecimalString(), price.passengerCount, price.isGroupEstimate), ('152.00', 4, false));
@@ -144,7 +165,13 @@ void main() {
 
     test('tells "no flights" from an unknown format', () {
       expect(parse(page(null, null)), isEmpty);
-      expect(parse(page([row(price: null)])), isEmpty);
+      final unpriced = GoogleFlightsPage.parse(
+        page([row(price: null)]),
+        query: query(),
+        page: uri,
+        observedAt: now,
+      )!;
+      expect((unpriced.fares.length, unpriced.unpriced), (0, 1));
       expect(parse('{}'), isNull);
       expect(parse('not json'), isNull);
       expect(parse('[1,2]'), isNull);
@@ -224,6 +251,16 @@ void main() {
         await of((_) => LoadedPage(Uri.parse('https://www.google.com/travel/flights/unsupported'), page([row()]))),
         LiveProblem.unreadable,
       );
+    });
+
+    test('failures cost no quota, and lists without prices are named', () async {
+      final loader = FakeLoader((_) => throw TimeoutException('x'));
+      final source = live(loader, dailyPages: 1);
+      await source.check(query());
+      await source.check(query());
+      loader.answer = (u) => LoadedPage(u, page([row(price: null)]));
+      expect(((await source.check(query())) as LiveFailed).problem, LiveProblem.noPrices);
+      expect(((await source.check(query())) as LiveFailed).problem, LiveProblem.dailyLimit);
     });
 
     test('respects the daily limit and the switch', () async {

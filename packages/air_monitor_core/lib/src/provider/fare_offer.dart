@@ -69,6 +69,7 @@ final class Leg {
   Leg(List<Segment> segments)
       : segments = List.unmodifiable(segments),
         _summaryStops = null,
+        flights = segments.every((s) => s.flightNumber != null) ? List.unmodifiable(segments.map(_designator)) : null,
         durationKnown = true {
     if (segments.isEmpty) throw ArgumentError('A leg needs at least one segment');
     for (var i = 1; i < segments.length; i++) {
@@ -80,9 +81,16 @@ final class Leg {
 
   /// A leg whose source reports only the end points and the number of stops.
   /// [whole] spans the full journey; its carrier is the first marketing one.
-  Leg.summary(Segment whole, {required int stops, this.durationKnown = true})
+  /// [flights] names every flight when the source does.
+  Leg.summary(Segment whole, {required int stops, this.durationKnown = true, List<String>? flights})
       : segments = List.unmodifiable([whole]),
+        flights = flights != null
+            ? List.unmodifiable(flights)
+            : stops == 0 && whole.flightNumber != null
+                ? List.unmodifiable([_designator(whole)])
+                : null,
         _summaryStops = stops {
+    if (flights != null && flights.length != stops + 1) throw ArgumentError.value(flights, 'flights');
     if (stops < 0 || stops > 9) throw ArgumentError.value(stops, 'stops');
   }
 
@@ -106,6 +114,12 @@ final class Leg {
   }
 
   static const String anyCarrier = 'YY';
+
+  static String _designator(Segment s) => '${s.carrier}${s.flightNumber}';
+
+  /// Designators of all flights in order, e.g. `[LH1365, LH400]`; `null`
+  /// when the source left some out.
+  final List<String>? flights;
 
   final List<Segment> segments;
   final int? _summaryStops;

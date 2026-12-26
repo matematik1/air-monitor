@@ -274,5 +274,12 @@
   "sourceGoogleHint": "Програма відкриває сторінку Google Flights на вашому пристрої. Google отримує маршрут, дати, кількість пасажирів і вашу IP-адресу.",
   "checkDoneLive": "Готово: це поточна ціна",
   "watchFlight": "Стежити за цим рейсом",
-  "flightMissing": "Google Flights зараз не показує цей рейс. Перевіримо ще раз пізніше."
+  "flightMissing": "Google Flights зараз не показує цей рейс. Перевіримо ще раз пізніше.",
+  "liveNoPrices": "Рейси є, але Google Flights не показує їхніх цін. Спробуйте на сайті.",
+  "liveNoDirect": "Прямих рейсів на ці дати немає.",
+  "liveShowAll": "Показати всі",
+  "liveEarlier": "Google Flights, перевірено {ago}",
+  "liveRefresh": "Оновити",
+  "liveBest": "Найдешевше зараз: {price}, {airline}, {time}",
+  "liveBestRound": "Найдешевше туди й назад одним квитком: {price}, {airline}, {time}"
 }

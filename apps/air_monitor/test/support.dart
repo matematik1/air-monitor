@@ -92,6 +92,7 @@ http.Response fakePrices(http.Request request) {
 /// Live answers without a browser; [problem] or made-up current flights.
 final class FakeLive implements LivePrices {
   LiveProblem? problem;
+  bool onlyWithStops = false;
   final List<String> asked = [];
 
   @override
@@ -120,6 +121,7 @@ final class FakeLive implements LivePrices {
                 arrival: ScheduledTime(utc: at.add(const Duration(minutes: 165)), utcOffsetMinutes: 0),
               ),
               stops: stops,
+              flights: ['$carrier$number', if (stops > 0) '${carrier}600'],
             ),
             inbound: back == null
                 ? null
@@ -144,7 +146,10 @@ final class FakeLive implements LivePrices {
       query: query,
       observedAt: testNow,
       page: page,
-      fares: [fare('W6', '2003', '1990', 6), fare('LO', '441', '3120', 14, stops: 1)],
+      fares: [
+        if (!onlyWithStops) fare('W6', '2003', '1990', 6),
+        fare('LO', '441', '3120', 14, stops: 1),
+      ],
     );
   }
 }
@@ -154,7 +159,9 @@ Future<TestApp> createTestApp({
   bool prices = false,
   String locale = 'uk',
   LivePrices? live,
+  DateTime Function()? clock,
 }) async {
+  final now = clock ?? () => testNow;
   final database = AppDatabase(NativeDatabase.memory());
   final airports = AirportDirectory.parse(
     airportsTsv: File('assets/data/airports.tsv').readAsStringSync(),
@@ -164,7 +171,7 @@ Future<TestApp> createTestApp({
     database: database,
     airports: airports,
     live: (_) => live,
-    clock: () => testNow,
+    clock: now,
     registry: prices
         ? ProviderRegistry([
             AviasalesProvider(

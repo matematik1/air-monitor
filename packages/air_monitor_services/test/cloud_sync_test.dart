@@ -1,0 +1,154 @@
+import 'dart:io';
+
+import 'package:air_monitor_core/air_monitor_core.dart';
+import 'package:air_monitor_data/air_monitor_data.dart';
+import 'package:air_monitor_services/air_monitor_services.dart';
+import 'package:test/test.dart';
+
+/// Cloud in memory, last writer wins, like the database functions.
+final class MemoryCloud implements CloudGateway {
+  final Map<String, (SyncRecord, bool, int)> watches = {};
+  final Set<String> refuse = {};
+  int _time = 0;
+
+  @override
+  Future<void> push(SyncEntity entity, SyncRecord record) async {
+    if (refuse.contains(record.id)) throw const CloudRejected('54000');
+    if (entity != SyncEntity.watch) return;
+    final known = watches[record.id];
+    if (known != null && !record.updatedAt.isAfter(known.$1.updatedAt)) return;
+    watches[record.id] = (record, false, ++_time);
+  }
+
+  @override
+  Future<void> pushDeletion(SyncEntity entity, String id, DateTime changedAt) async {}
+
+  @override
+  Future<List<CloudChange>> pull(SyncEntity entity, String? cursor) async => entity != SyncEntity.watch
+      ? []
+      : [
+          for (final (record, deleted, time) in watches.values)
+            if (time > int.parse(cursor ?? '0'))
+              CloudChange(entity: entity, record: record, deleted: deleted, cursor: '$time'),
+        ];
+}
+
+final class Device {
+  Device(this.db, this.profile, this.clock);
+
+  final AppDatabase db;
+  final StoredProfile profile;
+  final DateTime Function() clock;
+
+  WatchRepository get watches => WatchRepository(db, clock: clock);
+
+  Future<void> sync(CloudGateway cloud) => CloudSync(
+    queue: SyncQueueRepository(db, clock: clock),
+    records: SyncRepository(db),
+    device: DeviceStateRepository(db),
+    gateway: cloud,
+  ).run(profile.id);
+
+  Future<StoredWatch> add() async => (await watches.create(
+    profileId: profile.id,
+    criteria: SearchCriteria(
+      origin: PlaceCode.airport('KRK'),
+      destination: PlaceCode.airport('BCN'),
+      tripType: TripType.oneWay,
+      outbound: DateWindow(TravelDate(2027, 2, 10)),
+      passengers: Passengers(adults: 1),
+      market: MarketCode('UA'),
+      displayCurrency: DisplayCurrency.uah,
+    ),
+    rule: AlertRule(),
+    today: TravelDate(2027, 1, 1),
+  ) as WatchCreated).watch;
+}
+
+void main() {
+  late Directory dir;
+  late DateTime now;
+  late MemoryCloud cloud;
+  late Device pc;
+  late Device phone;
+
+  Future<Device> device(String name) async {
+    final db = await openEncryptedDatabase(
+      File('${dir.path}${Platform.pathSeparator}$name.db'),
+      DatabaseKey.generate(),
+    );
+    final profiles = ProfileRepository(db);
+    final guest = await profiles.createGuest(
+      locale: 'uk',
+      displayCurrency: DisplayCurrency.uah,
+      market: MarketCode('UA'),
+    );
+    return Device(db, await profiles.ensureAccount(authUserId: 'user', template: guest), () => now);
+  }
+
+  setUp(() async {
+    dir = await Directory.systemTemp.createTemp('air_monitor_sync_');
+    now = DateTime.utc(2027, 1, 1, 12);
+    cloud = MemoryCloud();
+    pc = await device('pc');
+    phone = await device('phone');
+  });
+
+  tearDown(() async {
+    await pc.db.close();
+    await phone.db.close();
+    await dir.delete(recursive: true);
+  });
+
+  test('a price check on the phone does not undo an edit on the PC', () async {
+    final id = (await pc.add()).id;
+    await pc.sync(cloud);
+    await phone.sync(cloud);
+    now = now.add(const Duration(minutes: 1));
+    await pc.watches.setStatus(profileId: pc.profile.id, watchId: id, status: WatchStatus.paused);
+    await pc.sync(cloud);
+    now = now.add(const Duration(hours: 1));
+    await phone.watches.recordCheck(profileId: phone.profile.id, watchId: id, checkedAt: now);
+    await phone.sync(cloud);
+    final watch = (await phone.watches.find(profileId: phone.profile.id, watchId: id))!;
+    expect((watch.status, watch.lastSuccessAt), (WatchStatus.paused, now));
+  });
+
+  test('a refused record does not hold up the others or the pull', () async {
+    final refused = await pc.add();
+    now = now.add(const Duration(seconds: 1));
+    final fine = await pc.add();
+    final other = await phone.add();
+    await phone.sync(cloud);
+    cloud.refuse.add(refused.id);
+    await expectLater(pc.sync(cloud), throwsA(isA<CloudUnavailable>()));
+    expect(cloud.watches.keys, contains(fine.id));
+    expect(await pc.watches.find(profileId: pc.profile.id, watchId: other.id), isNotNull);
+    cloud.refuse.clear();
+    await pc.sync(cloud);
+    expect(cloud.watches.keys, contains(refused.id));
+  });
+
+  test('a record this version cannot read is skipped', () async {
+    final good = await pc.add();
+    await pc.sync(cloud);
+    final record = cloud.watches[good.id]!.$1;
+    const broken = '00000000-0000-4000-8000-00000000000b';
+    final watch = {...record.data['watch'] as Map<String, dynamic>, 'displayCurrency': 'GBP'};
+    cloud.watches[broken] = (
+      SyncRecord(id: broken, data: {...record.data, 'watch': watch}, updatedAt: record.updatedAt),
+      false,
+      9,
+    );
+    await phone.sync(cloud);
+    expect((await phone.watches.listForProfile(phone.profile.id)).map((w) => w.id), [good.id]);
+  });
+
+  test('synced times are stored in UTC like local ones', () async {
+    await pc.add();
+    await pc.sync(cloud);
+    await phone.sync(cloud);
+    final rows = await phone.db.customSelect('SELECT updated_at, created_at FROM watches').get();
+    expect(rows.single.data.values, everyElement(endsWith('Z')));
+  });
+}

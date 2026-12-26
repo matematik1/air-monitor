@@ -1,21 +1,33 @@
+import 'dart:convert';
 import 'dart:ui' show Locale;
 
 import 'package:air_monitor_core/air_monitor_core.dart';
 import 'package:air_monitor_data/air_monitor_data.dart';
+import 'package:crypto/crypto.dart';
 
 import '../../app/app_services.dart';
 import '../../l10n/app_localizations.dart';
 import '../../ui/format.dart';
 
 final class AlertMessage {
-  const AlertMessage({required this.title, required this.body, required this.watchId, required this.key});
+  const AlertMessage({
+    required this.title,
+    required this.body,
+    required this.watchId,
+    required this.key,
+    this.accountId,
+  });
 
   final String title;
   final String body;
   final String watchId;
 
-  /// Stable per alert, for de-duplication on the receiving side.
+  /// Stable per alert, also between devices of one account, for
+  /// de-duplication on the receiving side.
   final String key;
+
+  /// Account that owns the watch; `null` for a guest.
+  final String? accountId;
 }
 
 /// Sends one message through one channel. Throws [ChannelFailure].
@@ -45,7 +57,7 @@ final class AlertDispatcher {
     _busy = true;
     var sent = 0;
     try {
-      for (final delivery in await _services.deliveries.due()) {
+      for (final delivery in await _services.deliveries.due(channels: _channels.keys.toSet())) {
         final channel = _channels[delivery.channel];
         final message = await _render(delivery);
         if (channel == null || message == null) {
@@ -100,7 +112,28 @@ final class AlertDispatcher {
       ),
       if (delivery.extraDates > 0) l10n.notifyMore(delivery.extraDates),
     ].join(' ');
-    return AlertMessage(title: title, body: body, watchId: watch.id, key: delivery.id);
+    return AlertMessage(
+      title: title,
+      body: body,
+      watchId: watch.id,
+      key: alertKey(delivery, fare),
+      accountId: profile.authUserId,
+    );
+  }
+
+  /// Two devices see the same cached find with the same time, but ask for a
+  /// live price at different moments; there the day replaces the time.
+  static String alertKey(StoredDelivery delivery, StoredObservation fare) {
+    final name = fare.nature == PriceNature.cachedObservation
+        ? delivery.idempotencyKey
+        : [
+            delivery.kind.name,
+            delivery.watchId,
+            fare.comparabilityKey,
+            fare.total.minorUnits,
+            fare.observedAt.toUtc().toIso8601String().substring(0, 10),
+          ].join('|');
+    return sha256.convert(utf8.encode(name)).toString();
   }
 
   /// Source price, with the conversion next to it when currencies differ.

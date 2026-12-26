@@ -40,7 +40,7 @@ void main() {
     db = AppDatabase(openEncryptedExecutor(file, key));
     final old = (await WatchRepository(db).listForProfile(profile.id)).single;
     expect((old.criteria.passengers.adults, old.flight), (2, null));
-    final added = await add(db, profile.id, FlightChoice('W6', '2003'));
+    final added = await add(db, profile.id, FlightChoice(['W62003']));
     expect((added as WatchCreated).watch.flight?.code, 'W62003');
     await db.close();
     await dir.delete(recursive: true);
@@ -70,7 +70,7 @@ void main() {
       ),
       rule: AlertRule(),
       today: TravelDate(2027, 1, 1),
-      flight: FlightChoice('FR', '2204'),
+      flight: FlightChoice(['FR2204']),
     );
     final id = (created as WatchCreated).watch.id;
     final sync = SyncRepository(db);

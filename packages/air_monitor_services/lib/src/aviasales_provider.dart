@@ -250,7 +250,8 @@ final class AviasalesProvider implements FlightSearchProvider {
 
       Leg? inbound;
       if (back != null) {
-        final returnStops = item['returnTransfers'] as int? ?? 0;
+        // Unknown is not "direct": the cast rejects the ticket.
+        final returnStops = item['returnTransfers'] as int;
         inbound = _leg(
           carrier: carrier,
           flightNumber: null,

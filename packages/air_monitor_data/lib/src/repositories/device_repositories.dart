@@ -102,6 +102,9 @@ final class DeviceStateRepository {
   static const livePrices = 'live_prices';
   static const livePausedUntil = 'live_paused_until';
 
+  /// Name of the last lasting problem of live prices; absent when they work.
+  static const liveProblem = 'live_problem';
+
   final AppDatabase _db;
 
   Future<String?> read(String key) async =>

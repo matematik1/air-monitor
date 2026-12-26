@@ -1066,4 +1066,32 @@ class AppLocalizationsUk extends AppLocalizations {
   @override
   String get flightMissing =>
       'Google Flights зараз не показує цей рейс. Перевіримо ще раз пізніше.';
+
+  @override
+  String get liveNoPrices =>
+      'Рейси є, але Google Flights не показує їхніх цін. Спробуйте на сайті.';
+
+  @override
+  String get liveNoDirect => 'Прямих рейсів на ці дати немає.';
+
+  @override
+  String get liveShowAll => 'Показати всі';
+
+  @override
+  String liveEarlier(String ago) {
+    return 'Google Flights, перевірено $ago';
+  }
+
+  @override
+  String get liveRefresh => 'Оновити';
+
+  @override
+  String liveBest(String price, String airline, String time) {
+    return 'Найдешевше зараз: $price, $airline, $time';
+  }
+
+  @override
+  String liveBestRound(String price, String airline, String time) {
+    return 'Найдешевше туди й назад одним квитком: $price, $airline, $time';
+  }
 }

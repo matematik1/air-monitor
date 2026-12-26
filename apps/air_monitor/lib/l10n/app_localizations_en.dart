@@ -1042,4 +1042,32 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get flightMissing =>
       'Google Flights does not list this flight now. We will check again later.';
+
+  @override
+  String get liveNoPrices =>
+      'There are flights, but Google Flights shows no prices for them. Try the site.';
+
+  @override
+  String get liveNoDirect => 'No direct flights on these dates.';
+
+  @override
+  String get liveShowAll => 'Show all';
+
+  @override
+  String liveEarlier(String ago) {
+    return 'Google Flights, checked $ago';
+  }
+
+  @override
+  String get liveRefresh => 'Refresh';
+
+  @override
+  String liveBest(String price, String airline, String time) {
+    return 'Cheapest now: $price, $airline, $time';
+  }
+
+  @override
+  String liveBestRound(String price, String airline, String time) {
+    return 'Cheapest round trip on one ticket: $price, $airline, $time';
+  }
 }

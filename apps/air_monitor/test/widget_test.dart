@@ -227,9 +227,9 @@ void main() {
     await searchBarcelona(tester, flexible: true);
     await tester.tap(find.text('Стежити за цим рейсом').last);
     await tester.settle();
-    expect(find.text('LOT Polish Airlines LO 441'), findsOneWidget);
+    expect(find.text('LOT Polish Airlines LO 441 + LO 600'), findsOneWidget);
     final watch = (await tester.runAsync(() => app.services.watches.listForProfile(app.controller.profile.id)))!.single;
-    expect((watch.flight?.code, watch.criteria.outbound.flexDays), ('LO441', 0));
+    expect((watch.flight?.code, watch.criteria.outbound.flexDays), ('LO441-LO600', 0));
     // The cheaper Wizz Air flight of that day is not this watch's price.
     expect(find.text('3\u00A0120\u00A0₴'), findsWidgets);
     expect(find.text('1\u00A0990\u00A0₴'), findsNothing);
@@ -246,6 +246,33 @@ void main() {
     await tester.settle();
     expect(live.asked.last, '2027-01-25');
     expect(find.textContaining('Цього рейсу зараз немає. Найдешевший: 1\u00A0990\u00A0₴, Wizz Air'), findsOneWidget);
+    await tester.close(app);
+  });
+
+  testWidgets('a live price stops being "now" after ten minutes', (tester) async {
+    var now = testNow;
+    final app = (await tester.runAsync(() => createTestApp(live: FakeLive(), clock: () => now)))!;
+    await tester.showApp(app);
+    await searchBarcelona(tester);
+    expect(find.text('Ціна зараз на Google Flights'), findsOneWidget);
+    now = testNow.add(const Duration(minutes: 12));
+    await tester.pump(const Duration(minutes: 1));
+    expect(find.text('Ціна зараз на Google Flights'), findsNothing);
+    expect(find.text('Перевірено 12 хвилин тому'), findsWidgets);
+    expect(find.text('Оновити'), findsOneWidget);
+    await tester.close(app);
+  });
+
+  testWidgets('the filter for direct flights stays reachable', (tester) async {
+    final app = (await tester.runAsync(() => createTestApp(live: FakeLive()..onlyWithStops = true)))!;
+    await tester.showApp(app);
+    await searchBarcelona(tester);
+    await tester.tap(find.text('Лише прямі'));
+    await tester.settle();
+    expect(find.text('Прямих рейсів на ці дати немає.'), findsOneWidget);
+    await tester.tap(find.text('Показати всі'));
+    await tester.settle();
+    expect(find.text('3\u00A0120\u00A0₴'), findsOneWidget);
     await tester.close(app);
   });
 

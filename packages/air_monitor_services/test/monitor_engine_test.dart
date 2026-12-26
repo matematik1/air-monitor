@@ -202,7 +202,7 @@ void main() {
     expect((await nextDay()).alert, isNull);
     source.prices = {'2027-02-10': '93.00'};
     expect((await nextDay()).alert, AlertKind.priceDrop);
-    expect((await engine.deliveries.due()).single.previousMinor, 9700);
+    expect((await engine.deliveries.due(channels: NotificationChannel.values.toSet())).single.previousMinor, 9700);
   });
 
   test('checks each watch once a day', () async {
@@ -233,7 +233,7 @@ void main() {
     await newWatch(max: '60', flex: 2);
     source.prices = {'2027-02-08': '55.00', '2027-02-09': '41.00', '2027-02-10': '58.00', '2027-02-11': '70.00'};
     expect((await engine.runDue()).single.alert, AlertKind.urgent);
-    final sent = (await engine.deliveries.due()).single;
+    final sent = (await engine.deliveries.due(channels: NotificationChannel.values.toSet())).single;
     expect(sent.extraDates, 2);
     final o = await engine.observations.find(profileId: profile.id, observationId: sent.observationId!);
     expect(o!.total, Money.parse('41.00', Currency.eur));
@@ -266,6 +266,16 @@ void main() {
     expect((await engine.checkNow(profileId: profile.id, watchId: w.id)).$1, isNotNull);
     now = now.add(const Duration(minutes: 5));
     expect((await engine.checkNow(profileId: profile.id, watchId: w.id)).$2, CheckRefusal.tooSoon);
+  });
+
+  test('a failed check is repeated after an hour, not on every pass', () async {
+    await newWatch();
+    source.failure = ProviderErrorCode.timeout;
+    expect(await engine.runDue(), hasLength(1));
+    now = now.add(const Duration(minutes: 30));
+    expect(await engine.runDue(), isEmpty);
+    now = now.add(const Duration(minutes: 31));
+    expect(await engine.runDue(), hasLength(1));
   });
 
   group('with live prices', () {
@@ -315,7 +325,7 @@ void main() {
     });
 
     test('a watch of one flight ignores cheaper other flights', () async {
-      final watch = await newWatch(max: '100', flight: FlightChoice('W6', '2003'));
+      final watch = await newWatch(max: '100', flight: FlightChoice(['W62003']));
       live.flights = {'2005': '40.00', '2003': '130.00'};
       expect((await engine.runDue()).single.alert, isNull);
       now = now.add(const Duration(hours: 7));
@@ -326,10 +336,19 @@ void main() {
     });
 
     test('says when the followed flight is gone', () async {
-      await newWatch(flight: FlightChoice('W6', '2003'));
+      await newWatch(flight: FlightChoice(['W62003']));
       live.flights = {'2005': '40.00'};
       final result = (await engine.runDue()).single;
       expect((result.flightMissing, result.recorded, result.error), (true, 0, null));
+    });
+
+    test('what stops the live search for one watch stops it for the pass', () async {
+      await newWatch();
+      await newWatch(flex: 1);
+      live.problem = LiveProblem.offline;
+      final results = await engine.runDue();
+      expect(live.asked, hasLength(1));
+      expect(results.map((r) => r.liveProblem), [LiveProblem.offline, LiveProblem.offline]);
     });
   });
 }

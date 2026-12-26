@@ -16,7 +16,12 @@ sealed class AppRuntime {
   const AppRuntime();
 
   /// Builds everything the app or the background worker needs.
-  static Future<AppRuntime> start({bool background = false, void Function(String watchId)? onOpenWatch}) async {
+  /// [withAccount] is false when another isolate already uses the session.
+  static Future<AppRuntime> start({
+    bool background = false,
+    bool withAccount = true,
+    void Function(String watchId)? onOpenWatch,
+  }) async {
     final storage = await openLocalStorage(locale: PlatformDispatcher.instance.locale.languageCode);
     if (storage is! StorageReady) return RuntimeBlocked((storage as StorageUnavailable).problem);
     var language = storage.activeProfile.locale;
@@ -26,7 +31,7 @@ sealed class AppRuntime {
       live: background ? null : (services) => createLivePrices(services, language: () => language),
     );
     final notifier = await LocalNotifier.start(onOpen: onOpenWatch);
-    final account = await AccountService.start();
+    final account = withAccount ? await AccountService.start() : null;
     final telegram = account == null ? null : TelegramService(account.client);
     final controller = AppController(
       services: services,

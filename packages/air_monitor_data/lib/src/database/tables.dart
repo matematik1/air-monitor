@@ -52,9 +52,9 @@ class Watches extends Table {
   /// `SearchCriteria.comparabilitySignature` at creation time.
   TextColumn get comparabilitySignature => text()();
 
-  /// Designator of the only outbound flight to follow, e.g. `FR2204`; null
+  /// The only way out to follow, e.g. `FR2204` or `LH1365-LH400`; null
   /// follows the cheapest one. Added in schema v2.
-  TextColumn get flight => text().withLength(min: 3, max: 8).nullable()();
+  TextColumn get flight => text().withLength(min: 3, max: 48).nullable()();
   DateTimeColumn get lastCheckedAt => dateTime().nullable()();
   DateTimeColumn get lastSuccessAt => dateTime().nullable()();
   TextColumn get lastErrorCode => text().nullable()();

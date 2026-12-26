@@ -43,6 +43,7 @@ Future<void> _launch({bool startHidden = false}) async {
         onExit: runtime.close,
       );
       controller.startBackgroundTimer();
+      OpenApp.announce(controller);
       unawaited(scheduleAndroidWorker());
       final opened = await controller.notifier?.launchPayload();
       if (opened != null) {

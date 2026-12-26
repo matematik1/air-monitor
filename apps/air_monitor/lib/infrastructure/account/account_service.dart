@@ -205,10 +205,16 @@ final class SupabaseGateway implements CloudGateway {
     ];
   });
 
+  /// SQLSTATEs about one record: limit reached, invalid value, failed check,
+  /// malformed id.
+  static const _recordErrors = {'54000', '22023', '23514', '22P02'};
+
   static Future<T> _call<T>(Future<T> Function() action) async {
     try {
       return await action().timeout(const Duration(seconds: 20));
-    } on PostgrestException {
+    } on PostgrestException catch (e) {
+      final code = e.code;
+      if (_recordErrors.contains(code)) throw CloudRejected(code!);
       throw const CloudUnavailable('cloud_rejected');
     } on AuthException {
       throw const CloudUnavailable('session_expired');

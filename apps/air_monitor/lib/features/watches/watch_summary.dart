@@ -5,7 +5,7 @@ import 'price_chart.dart';
 
 /// Facts about a watch derived from its stored history.
 final class WatchSummary {
-  WatchSummary._(this.latest, this.lowest, this.points);
+  WatchSummary._(this.latest, this.lowest, this.points, {this.changePercent});
 
   /// Cheapest observation of the most recent day with data.
   final StoredObservation? latest;
@@ -13,12 +13,13 @@ final class WatchSummary {
   final List<PricePoint> points;
 
   /// Change of the latest day against the day before, in percent (rounded).
-  int? get changePercent {
-    if (points.length < 2) return null;
-    final now = points.last.price;
-    final before = points[points.length - 2].price;
-    if (now == before) return null;
-    return ((now.minorUnits - before.minorUnits) * 100 / before.minorUnits).round();
+  /// `null` when the two came from different sources: the gap between a price
+  /// found by others and a live one is not a change of the fare.
+  final int? changePercent;
+
+  static int? _change(StoredObservation now, StoredObservation before) {
+    if (now.providerId != before.providerId || now.total == before.total) return null;
+    return ((now.total.minorUnits - before.total.minorUnits) * 100 / before.total.minorUnits).round();
   }
 
   /// [history] is newest first. Only the currency of the newest entry is
@@ -37,9 +38,16 @@ final class WatchSummary {
       if (lowest == null || _isLower(o, lowest)) lowest = o;
     }
     final days = byDay.keys.toList()..sort();
-    return WatchSummary._(byDay[days.last], lowest, [
-      for (final d in days) PricePoint(DateTime(d.year, d.month, d.day), byDay[d]!.total),
-    ]);
+    final latest = byDay[days.last]!;
+    // One line, one source: with confirmed prices the found ones stay in the
+    // list below the chart only.
+    final drawn = _confirmed(latest) ? days.where((d) => _confirmed(byDay[d]!)) : days;
+    return WatchSummary._(
+      latest,
+      lowest,
+      [for (final d in drawn) PricePoint(DateTime(d.year, d.month, d.day), byDay[d]!.total)],
+      changePercent: days.length < 2 ? null : _change(latest, byDay[days[days.length - 2]]!),
+    );
   }
 
   /// Whether [o], which is not newer than [known], describes the day better.

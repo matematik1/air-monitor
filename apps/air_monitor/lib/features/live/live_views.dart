@@ -1,4 +1,5 @@
 import 'package:air_monitor_core/air_monitor_core.dart';
+import 'package:air_monitor_data/air_monitor_data.dart';
 import 'package:air_monitor_services/air_monitor_services.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -20,10 +21,14 @@ String liveProblemText(BuildContext context, LiveProblem problem) {
     LiveProblem.dailyLimit => l10n.liveDailyLimit,
     LiveProblem.offline => l10n.liveOffline,
     LiveProblem.unreadable => l10n.liveUnreadable,
+    LiveProblem.noPrices => l10n.liveNoPrices,
     LiveProblem.unsupported => l10n.liveUnsupported,
     LiveProblem.off => l10n.liveOffNotice,
   };
 }
+
+/// An answer older than this is no longer "now" on the screen.
+const Duration liveFor = Duration(minutes: 10);
 
 /// Why there is no live price and what the user can do about it.
 class LiveProblemNotice extends StatelessWidget {
@@ -46,7 +51,7 @@ class LiveProblemNotice extends StatelessWidget {
           },
           child: Text(l10n.liveConsentAction),
         ),
-        LiveProblem.offline || LiveProblem.unreadable => TextButton(onPressed: onRetry, child: Text(l10n.retry)),
+        LiveProblem.offline || LiveProblem.unreadable || LiveProblem.noPrices => TextButton(onPressed: onRetry, child: Text(l10n.retry)),
         _ => null,
       },
     );
@@ -61,6 +66,7 @@ class LiveSection extends StatefulWidget {
     required this.rates,
     required this.directOnly,
     required this.onWatch,
+    required this.onShowAll,
     required this.onAnswer,
   });
 
@@ -68,6 +74,9 @@ class LiveSection extends StatefulWidget {
   final ExchangeRateSnapshot? rates;
   final bool directOnly;
   final ValueChanged<FoundFare> onWatch;
+
+  /// Clears the filter for direct flights.
+  final VoidCallback onShowAll;
 
   /// The dates whose cached prices are now superseded; `null` while unknown.
   final ValueChanged<DateCombination?> onAnswer;
@@ -120,12 +129,29 @@ class _LiveSectionState extends State<LiveSection> {
     final l10n = context.l10n;
     final result = _result;
     final criteria = widget.criteria;
+    final now = context.services.clock();
+    final isOld = result is LiveFound && now.difference(result.observedAt) >= liveFor;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Semantics(
-          header: true,
-          child: Text(l10n.liveNow, style: context.text.titleMedium?.copyWith(fontWeight: FontWeight.w700)),
+        Row(
+          children: [
+            Expanded(
+              child: Semantics(
+                header: true,
+                child: Text(
+                  result is LiveFound && isOld ? l10n.liveEarlier(Formats(l10n).ago(result.observedAt, now)) : l10n.liveNow,
+                  style: context.text.titleMedium?.copyWith(fontWeight: FontWeight.w700),
+                ),
+              ),
+            ),
+            if (isOld)
+              FilledButton.tonalIcon(
+                onPressed: _check,
+                icon: const Icon(Icons.refresh, size: 18),
+                label: Text(l10n.liveRefresh),
+              ),
+          ],
         ),
         const SizedBox(height: 10),
         ...switch (result) {
@@ -145,7 +171,15 @@ class _LiveSectionState extends State<LiveSection> {
   List<Widget> _fares(BuildContext context, List<FoundFare> all) {
     final l10n = context.l10n;
     final fares = all.where((f) => !widget.directOnly || f.offer.itinerary.outbound.stops == 0).toList();
-    if (fares.isEmpty) return [Notice(l10n.liveNone)];
+    if (all.isEmpty) return [Notice(l10n.liveNone)];
+    if (fares.isEmpty) {
+      return [
+        Notice(
+          l10n.liveNoDirect,
+          action: TextButton(onPressed: widget.onShowAll, child: Text(l10n.liveShowAll)),
+        ),
+      ];
+    }
     return [
       for (final fare in fares.take(_shown)) ...[
         FareCard(fare: fare, rates: widget.rates, onWatch: () => widget.onWatch(fare)),
@@ -201,7 +235,9 @@ class _LiveCheckState extends State<LiveCheck> {
         ],
       );
     }
-    return switch (_result) {
+    final result = _result;
+    final isOld = result is LiveFound && context.services.clock().difference(result.observedAt) >= liveFor;
+    return switch (isOld ? null : result) {
       null => Align(
         alignment: Alignment.centerLeft,
         child: FilledButton.icon(
@@ -215,8 +251,9 @@ class _LiveCheckState extends State<LiveCheck> {
         criteria: widget.fare.query.criteria,
         onRetry: _check,
       ),
-      LiveFound(:final fares, :final page) => Notice(
-        _answer(context, fares),
+      LiveFound(:final fares, :final page, :final observedAt) => Notice(
+        '${_answer(context, fares)}. '
+        '${Formats(l10n).seen(nature: PriceNature.liveQuote, observedAt: observedAt, uncertainty: null, now: context.services.clock())}.',
         action: TextButton(
           onPressed: () => SiteLinks.open(context, page),
           child: Text(l10n.openGoogleFlights),
@@ -230,23 +267,23 @@ class _LiveCheckState extends State<LiveCheck> {
     final formats = Formats(l10n);
     if (fares.isEmpty) return l10n.liveNone;
     final then = widget.fare.offer;
-    final same = fares.where((f) => _isSameFlight(f.offer, then)).firstOrNull;
-    if (same != null) {
-      final now = same.offer.price.total;
-      // Google rounds to whole units, so a smaller difference is no change.
-      final before = then.price.total;
-      final equal =
-          now.currency == before.currency &&
-          (now.minorUnits - before.minorUnits).abs() < _unit(now.currency) * then.price.passengerCount;
-      return equal ? l10n.liveSame(formats.money(now)) : l10n.liveChanged(formats.money(now));
-    }
     final best = fares.first.offer;
     final leg = best.itinerary.outbound;
-    return l10n.liveOther(
-      formats.money(best.price.total),
-      AirlineDirectory.nameOf(leg.segments.first.carrier),
-      formats.clock(leg.departure.airportLocal),
-    );
+    final airline = AirlineDirectory.nameOf(leg.segments.first.carrier);
+    final clock = formats.clock(leg.departure.airportLocal);
+    // A return flight is not named by Google, and a connection not by
+    // Aviasales, so only a direct one-way flight can be recognised.
+    if (then.itinerary.inbound != null) return l10n.liveBestRound(formats.money(best.price.total), airline, clock);
+    if (then.itinerary.outbound.stops > 0) return l10n.liveBest(formats.money(best.price.total), airline, clock);
+    final same = fares.where((f) => _isSameFlight(f.offer, then)).firstOrNull;
+    if (same == null) return l10n.liveOther(formats.money(best.price.total), airline, clock);
+    final now = same.offer.price.total;
+    // Google rounds to whole units, so a smaller difference is no change.
+    final before = then.price.total;
+    final equal =
+        now.currency == before.currency &&
+        (now.minorUnits - before.minorUnits).abs() < _unit(now.currency) * then.price.passengerCount;
+    return equal ? l10n.liveSame(formats.money(now)) : l10n.liveChanged(formats.money(now));
   }
 
   static int _unit(Currency currency) => Money.parse('1', currency).minorUnits;
@@ -254,10 +291,34 @@ class _LiveCheckState extends State<LiveCheck> {
   static bool _isSameFlight(FareOffer now, FareOffer then) {
     final a = now.itinerary.outbound;
     final b = then.itinerary.outbound;
+    if (a.stops != 0 || a.origin != b.origin || a.destination != b.destination) return false;
+    if (a.flights != null && b.flights != null) return a.flights!.single == b.flights!.single;
     return a.segments.first.carrier == b.segments.first.carrier &&
-        a.origin == b.origin &&
-        a.destination == b.destination &&
-        a.stops == b.stops &&
         a.departure.airportLocal == b.departure.airportLocal;
+  }
+}
+
+/// Reminder about a lasting problem of live prices, e.g. an unanswered
+/// cookie question met by the regular check.
+class LiveStatusNotice extends StatelessWidget {
+  const LiveStatusNotice({super.key, required this.criteria, required this.onRetry});
+
+  final SearchCriteria criteria;
+  final VoidCallback onRetry;
+
+  @override
+  Widget build(BuildContext context) {
+    if (context.services.live == null) return const SizedBox();
+    return StreamBuilder<String?>(
+      stream: context.services.device.watch(DeviceStateRepository.liveProblem),
+      builder: (context, snapshot) {
+        final problem = LiveProblem.values.asNameMap()[snapshot.data];
+        if (problem == null) return const SizedBox();
+        return Padding(
+          padding: const EdgeInsets.only(bottom: 16),
+          child: LiveProblemNotice(problem: problem, criteria: criteria, onRetry: onRetry),
+        );
+      },
+    );
   }
 }

@@ -18,6 +18,13 @@ final class CloudUnavailable implements Exception {
   final String code;
 }
 
+/// The cloud refused this one record; others may still go through.
+final class CloudRejected implements Exception {
+  const CloudRejected(this.code);
+
+  final String code;
+}
+
 /// The signed-in user's rows; the server enforces ownership (RLS).
 abstract interface class CloudGateway {
   Future<void> push(SyncEntity entity, SyncRecord record);
@@ -39,30 +46,49 @@ final class CloudSync {
 
   static const _order = [SyncEntity.watch, SyncEntity.observation, SyncEntity.preferences];
 
-  /// Throws [CloudUnavailable]; whatever was already sent stays sent.
+  /// Throws [CloudUnavailable]; whatever was already sent stays sent. A
+  /// refused record stays queued and never holds up the others or the pull.
   Future<void> run(String profileId) async {
-    await _push(profileId);
+    final refused = await _push(profileId);
     for (final entity in _order) {
       await _pull(profileId, entity);
     }
+    if (refused) throw const CloudUnavailable('changes_refused');
   }
 
-  Future<void> _push(String profileId) async {
+  /// Returns true when the cloud refused something.
+  Future<bool> _push(String profileId) async {
+    final kept = <(SyncEntity, String)>{};
+    final refusedWatches = <String>{};
     while (true) {
-      final pending = await queue.pending(profileId);
-      if (pending.isEmpty) return;
+      final pending = (await queue.pending(
+        profileId,
+        limit: 200 + kept.length,
+      )).where((c) => !kept.contains((c.entity, c.entityId))).toList();
+      if (pending.isEmpty) return kept.isNotEmpty;
       pending.sort((a, b) => _order.indexOf(a.entity).compareTo(_order.indexOf(b.entity)));
       for (final change in pending) {
-        if (change.operation == SyncOperation.delete) {
-          await gateway.pushDeletion(change.entity, change.entityId, change.changedAt);
-        } else {
-          final record = switch (change.entity) {
-            SyncEntity.watch => await records.watch(profileId, change.entityId),
-            SyncEntity.observation => await records.observation(profileId, change.entityId),
-            SyncEntity.preferences => await records.preferences(profileId),
-          };
-          // Gone locally (deleted watch, expired history): nothing to send.
-          if (record != null) await gateway.push(change.entity, record);
+        try {
+          if (change.operation == SyncOperation.delete) {
+            await gateway.pushDeletion(change.entity, change.entityId, change.changedAt);
+          } else {
+            final record = switch (change.entity) {
+              SyncEntity.watch => await records.watch(profileId, change.entityId),
+              SyncEntity.observation => await records.observation(profileId, change.entityId),
+              SyncEntity.preferences => await records.preferences(profileId),
+            };
+            // The cloud ignores prices of a watch it does not know.
+            if (change.entity == SyncEntity.observation && refusedWatches.contains(record?.parentId)) {
+              kept.add((change.entity, change.entityId));
+              continue;
+            }
+            // Gone locally (deleted watch, expired history): nothing to send.
+            if (record != null) await gateway.push(change.entity, record);
+          }
+        } on CloudRejected {
+          kept.add((change.entity, change.entityId));
+          if (change.entity == SyncEntity.watch) refusedWatches.add(change.entityId);
+          continue;
         }
         await queue.acknowledge(change);
       }

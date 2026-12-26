@@ -191,6 +191,8 @@ class _WatchDetailScreenState extends State<WatchDetailScreen> {
                         ],
                       ),
                       const SizedBox(height: 16),
+                      if (_liveProblem == null)
+                        LiveStatusNotice(criteria: watch.criteria, onRetry: () => _check(retry: true)),
                       if (_liveProblem case final problem?) ...[
                         LiveProblemNotice(
                           problem: problem,

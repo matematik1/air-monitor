@@ -822,7 +822,7 @@ class $WatchesTable extends Watches with TableInfo<$WatchesTable, WatchRow> {
     true,
     additionalChecks: GeneratedColumn.checkTextLength(
       minTextLength: 3,
-      maxTextLength: 8,
+      maxTextLength: 48,
     ),
     type: DriftSqlType.string,
     requiredDuringInsert: false,
@@ -1249,7 +1249,7 @@ class WatchRow extends DataClass implements Insertable<WatchRow> {
   /// `SearchCriteria.comparabilitySignature` at creation time.
   final String comparabilitySignature;
 
-  /// Designator of the only outbound flight to follow, e.g. `FR2204`; null
+  /// The only way out to follow, e.g. `FR2204` or `LH1365-LH400`; null
   /// follows the cheapest one. Added in schema v2.
   final String? flight;
   final DateTime? lastCheckedAt;

@@ -1747,6 +1747,48 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Google Flights does not list this flight now. We will check again later.'**
   String get flightMissing;
+
+  /// No description provided for @liveNoPrices.
+  ///
+  /// In en, this message translates to:
+  /// **'There are flights, but Google Flights shows no prices for them. Try the site.'**
+  String get liveNoPrices;
+
+  /// No description provided for @liveNoDirect.
+  ///
+  /// In en, this message translates to:
+  /// **'No direct flights on these dates.'**
+  String get liveNoDirect;
+
+  /// No description provided for @liveShowAll.
+  ///
+  /// In en, this message translates to:
+  /// **'Show all'**
+  String get liveShowAll;
+
+  /// No description provided for @liveEarlier.
+  ///
+  /// In en, this message translates to:
+  /// **'Google Flights, checked {ago}'**
+  String liveEarlier(String ago);
+
+  /// No description provided for @liveRefresh.
+  ///
+  /// In en, this message translates to:
+  /// **'Refresh'**
+  String get liveRefresh;
+
+  /// No description provided for @liveBest.
+  ///
+  /// In en, this message translates to:
+  /// **'Cheapest now: {price}, {airline}, {time}'**
+  String liveBest(String price, String airline, String time);
+
+  /// No description provided for @liveBestRound.
+  ///
+  /// In en, this message translates to:
+  /// **'Cheapest round trip on one ticket: {price}, {airline}, {time}'**
+  String liveBestRound(String price, String airline, String time);
 }
 
 class _AppLocalizationsDelegate

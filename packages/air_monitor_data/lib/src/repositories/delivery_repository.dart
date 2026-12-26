@@ -21,6 +21,7 @@ final class StoredDelivery {
     required this.lastErrorCode,
     required this.createdAt,
     required this.sentAt,
+    required this.idempotencyKey,
   });
 
   final String id;
@@ -37,6 +38,9 @@ final class StoredDelivery {
   final String? lastErrorCode;
   final DateTime createdAt;
   final DateTime? sentAt;
+
+  /// Names the alert itself, whichever channel carries it.
+  final String idempotencyKey;
 }
 
 /// Alert outbox (PLAN 4.6): idempotent per alert and channel, bounded
@@ -84,13 +88,39 @@ final class DeliveryRepository {
     return added;
   });
 
-  Future<List<StoredDelivery>> due({int limit = 20}) async {
+  /// Alerts of this watch that were queued before, whatever became of them.
+  Future<Set<String>> knownKeys(String watchId) async {
+    final key = _db.notificationDeliveries.idempotencyKey;
+    final query = _db.selectOnly(_db.notificationDeliveries, distinct: true)
+      ..addColumns([key])
+      ..where(_db.notificationDeliveries.watchId.equals(watchId));
+    return {for (final row in await query.get()) row.read(key)!};
+  }
+
+  /// An alert about a price is worthless after this time.
+  static const Duration usefulFor = Duration(hours: 24);
+
+  /// Alerts to send now through [channels]; those of other channels wait
+  /// until a process that has them runs. Outdated ones are given up.
+  Future<List<StoredDelivery>> due({required Set<NotificationChannel> channels, int limit = 20}) async {
     final now = _clock().toUtc();
+    final waiting = [DeliveryStatus.pending, DeliveryStatus.failed];
+    await (_db.update(_db.notificationDeliveries)..where(
+          (d) => d.status.isInValues(waiting) & d.createdAt.isSmallerThanValue(now.subtract(usefulFor)),
+        ))
+        .write(
+          const NotificationDeliveriesCompanion(
+            status: Value(DeliveryStatus.abandoned),
+            lastErrorCode: Value('outdated'),
+            nextAttemptAt: Value(null),
+          ),
+        );
     final rows =
         await (_db.select(_db.notificationDeliveries)
               ..where(
                 (d) =>
-                    d.status.isInValues([DeliveryStatus.pending, DeliveryStatus.failed]) &
+                    d.status.isInValues(waiting) &
+                    d.channel.isInValues(channels) &
                     (d.nextAttemptAt.isNull() | d.nextAttemptAt.isSmallerOrEqualValue(now)),
               )
               ..orderBy([(d) => OrderingTerm.asc(d.createdAt)])
@@ -192,5 +222,6 @@ final class DeliveryRepository {
     lastErrorCode: r.lastErrorCode,
     createdAt: r.createdAt.toUtc(),
     sentAt: r.sentAt?.toUtc(),
+    idempotencyKey: r.idempotencyKey,
   );
 }
