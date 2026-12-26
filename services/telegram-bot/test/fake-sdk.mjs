@@ -10,6 +10,7 @@ export function reset() {
 export const api = {
   async sendMessage(m) {
     const code = state.failFor[m.chat_id];
+    if (code === 'network') throw new TypeError('fetch failed');
     if (code) throw new BotApiError(code);
     state.sent.push(m);
   },

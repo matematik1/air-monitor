@@ -72,6 +72,13 @@ test('stops at the Telegram rate limit and keeps the rest queued', async () => {
   assert.equal(state.sent.length, 0);
 });
 
+test('confirms what was sent before the connection broke', async () => {
+  state.answers.bot_claim = [{ id: 'a', chat_id: 1, body: '1' }, { id: 'b', chat_id: 2, body: '2' }];
+  state.failFor = { 2: 'network' };
+  await assert.rejects(deliver());
+  assert.deepEqual(state.rpc.at(-1).body.p_sent, ['a']);
+});
+
 test('an idle minute makes one call only', async () => {
   state.answers.bot_claim = [];
   await deliver();
