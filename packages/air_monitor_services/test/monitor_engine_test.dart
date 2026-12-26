@@ -38,13 +38,13 @@ final class ScriptedSource implements FlightSearchProvider {
     );
   }
 
-  FareOffer _offer(ProviderQuery q, String price) {
+  FareOffer _offer(ProviderQuery q, String price, {String? number}) {
     Leg leg(String from, String to, TravelDate d) {
       final t = DateTime.utc(d.year, d.month, d.day, 8);
       return Leg.summary(
         Segment(
           carrier: 'W6',
-          flightNumber: null,
+          flightNumber: number,
           from: from,
           to: to,
           departure: ScheduledTime(utc: t, utcOffsetMinutes: 0),
@@ -83,6 +83,9 @@ final class ScriptedLive implements LivePrices {
   final ScriptedSource source;
   final DateTime Function() clock;
   Map<String, String> prices = {};
+
+  /// Prices per flight number of W6, whatever the dates.
+  Map<String, String> flights = {};
   LiveProblem? problem;
   final List<String> asked = [];
 
@@ -91,23 +94,26 @@ final class ScriptedLive implements LivePrices {
     asked.add(query.dates.signature);
     if (problem case final p?) return LiveFailed(p);
     final price = prices[query.dates.signature];
-    final seen = price == null ? null : source._offer(query, price);
+    final seen = [
+      if (price != null) source._offer(query, price),
+      for (final MapEntry(key: number, value: total) in flights.entries) source._offer(query, total, number: number),
+    ];
     return LiveFound(
       query: query,
       observedAt: clock(),
       page: Uri.parse('https://www.google.com/travel/flights'),
       fares: [
-        if (seen != null)
+        for (final o in seen)
           FoundFare(
             query,
             FareOffer(
               providerId: GoogleFlightsLive.providerId,
               dataKind: ProviderDataKind.live,
               granularity: PriceGranularity.cheapestForDates,
-              itinerary: seen.itinerary,
-              price: seen.price,
-              conditions: seen.conditions,
-              seller: seen.seller,
+              itinerary: o.itinerary,
+              price: o.price,
+              conditions: o.conditions,
+              seller: o.seller,
               observedAt: clock(),
             ),
           ),
@@ -165,6 +171,7 @@ void main() {
     String? max,
     DisplayCurrency currency = DisplayCurrency.eur,
     int flex = 0,
+    FlightChoice? flight,
   }) async => (await engine.watches.create(
     profileId: profile.id,
     criteria: SearchCriteria(
@@ -178,6 +185,7 @@ void main() {
       displayCurrency: currency,
     ),
     rule: AlertRule(urgentMaxTotal: max == null ? null : Money.parse(max, currency.currency)),
+    flight: flight,
     today: TravelDate(2026, 12, 26),
   ) as WatchCreated).watch;
 
@@ -304,6 +312,24 @@ void main() {
       live.problem = LiveProblem.consentNeeded;
       final result = (await engine.runDue()).single;
       expect((result.recorded, result.isLive, result.liveProblem), (1, false, LiveProblem.consentNeeded));
+    });
+
+    test('a watch of one flight ignores cheaper other flights', () async {
+      final watch = await newWatch(max: '100', flight: FlightChoice('W6', '2003'));
+      live.flights = {'2005': '40.00', '2003': '130.00'};
+      expect((await engine.runDue()).single.alert, isNull);
+      now = now.add(const Duration(hours: 7));
+      live.flights = {'2005': '40.00', '2003': '95.00'};
+      expect((await engine.runDue()).single.alert, AlertKind.urgent);
+      final stored = await engine.observations.history(profileId: profile.id, watchId: watch.id);
+      expect(stored.map((o) => o.total.toDecimalString()), ['95.00', '130.00']);
+    });
+
+    test('says when the followed flight is gone', () async {
+      await newWatch(flight: FlightChoice('W6', '2003'));
+      live.flights = {'2005': '40.00'};
+      final result = (await engine.runDue()).single;
+      expect((result.flightMissing, result.recorded, result.error), (true, 0, null));
     });
   });
 }

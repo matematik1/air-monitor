@@ -1,6 +1,21 @@
 # Air Monitor — план v1
 
 > Статус: вимоги уточнені власником 02.12.2026. Beta має бути безкоштовною, показувати тільки реальні live fares через дозволені джерела та зберігати локальну копію. Вкладене фото — лише візуальний приклад destination cards, не інструкція.
+
+## Стан реалізації на 26.12.2026
+
+Цей репозиторій реалізує план повністю новим кодом. Позначки в етапах нижче описують початковий стан, а фактичний стан такий:
+
+| Етап | Стан |
+|---|---|
+| 0. Доступ до джерел | Готово. Google Flights (жива ціна) та Aviasales Data API (знахідки). Обґрунтування: ARCHITECTURE §14 |
+| 1. Каркас | Готово |
+| 2. Дані та синхронізація | Готово: зашифрована SQLite (схема v2), Supabase Auth, RLS, синхронізація. Email OTP не реалізовано, бо поштового каналу немає |
+| 3. Джерела цін | Готово |
+| 4. Розклад і алерти | Готово: Windows у треї, Android WorkManager, ручна перевірка. Жива ціна працює, коли програма запущена; фонова робота Android бере знахідки Aviasales |
+| 5. Канали | Системні сповіщення готові. Telegram: база й код бота готові, публікація після створення бота власником. Email недоступний без власного домену |
+| 6. Клієнт | Готово: пошук, відстеження маршруту або рейсу, сповіщення, налаштування |
+| 7. Реліз | Збірки Windows та APK. APK підписаний ключем налагодження, ключ релізу створює власник |
 
 ## Етап 0. Закриття вимог і доступу
 
@@ -36,7 +51,7 @@
 
 ## Етап 3. Flight data provider
 
-- [x] 3.1 Узгодити нормалізований `FlightSearchProvider` контракт і модель помилок/свіжості. _02.12.2026: чистий Dart-пакет `packages/air_monitor_core` (Money у minor units, SearchCriteria + CriteriaValidator з лімітами 0.6, ProviderDescriptor з обов'язковим AccessVerification для live, ProviderRegistry блокує demo поза dev і відкидає невалідні offers, SellerLink HTTPS+allowlist, FreshnessPolicy, ProviderError, ComparabilityKey). Перевірено 02.12.2026 (Flutter 3.50.1 / Dart 3.14.0 з `C:lutter`, не в PATH): `dart analyze` — No issues found; `dart test` — 48/48 passed (усі тести core, включно з 3.2, 4.5, 2.9, курсами). Див. ARCHITECTURE §4.1._
+- [x] 3.1 Узгодити нормалізований `FlightSearchProvider` контракт і модель помилок/свіжості. _02.12.2026: чистий Dart-пакет `packages/air_monitor_core` (Money у minor units, SearchCriteria + CriteriaValidator з лімітами 0.6, ProviderDescriptor з обов'язковим AccessVerification для live, ProviderRegistry блокує demo поза dev і відкидає невалідні offers, SellerLink HTTPS+allowlist, FreshnessPolicy, ProviderError, ComparabilityKey). Перевірено 02.12.2026 (Flutter 3.50.1 / Dart 3.14.0 з `C:\flutter`, не в PATH): `dart analyze` — No issues found; `dart test` — 48/48 passed (усі тести core, включно з 3.2, 4.5, 2.9, курсами). Див. ARCHITECTURE §4.1._
 - [x] 3.2 Реалізувати `FakeProvider` тільки для dev/demo; UI має явно маркувати тестові дані й ніколи не показувати їх як real search. _02.12.2026: `package:air_monitor_core/demo.dart` (окремий import), `example.com`, перевізник `ZZ`, детерміновані ціни, сценарії noFlights/rateLimited/unavailable; registry без `allowDemo` відмовляє. UI-маркування — у 6.5._
 - [ ] 3.3 Інтегрувати один дозволений реальний source: пріоритет airline first-party API/публічний метод із явним дозволом. Scraping тільки якщо умови джерела дозволяють; заборона/anti-bot означає provider unavailable, без обходу.
 - [ ] 3.4 Додати timeout, bounded retries, exponential backoff+jitter, quota guard, semaphore і provider health.

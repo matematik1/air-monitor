@@ -3,7 +3,7 @@ import 'package:drift/drift.dart';
 
 import 'enums.dart';
 
-// Schema v1 (PLAN 2.2). All instants are UTC; calendar dates are
+// Schema v2 (PLAN 2.2; v2 adds `Watches.flight`). All instants are UTC; calendar dates are
 // `YYYY-MM-DD` text; money is integer minor units plus ISO currency code.
 
 /// Family member / guest profile on this device. Minimal PII: an optional
@@ -51,6 +51,10 @@ class Watches extends Table {
 
   /// `SearchCriteria.comparabilitySignature` at creation time.
   TextColumn get comparabilitySignature => text()();
+
+  /// Designator of the only outbound flight to follow, e.g. `FR2204`; null
+  /// follows the cheapest one. Added in schema v2.
+  TextColumn get flight => text().withLength(min: 3, max: 8).nullable()();
   DateTimeColumn get lastCheckedAt => dateTime().nullable()();
   DateTimeColumn get lastSuccessAt => dateTime().nullable()();
   TextColumn get lastErrorCode => text().nullable()();

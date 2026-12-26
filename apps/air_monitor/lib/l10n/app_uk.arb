@@ -272,5 +272,7 @@
   "foundEarlier": "Знайдено раніше на Aviasales",
   "sourceGoogle": "Google Flights: ціни на цей момент",
   "sourceGoogleHint": "Програма відкриває сторінку Google Flights на вашому пристрої. Google отримує маршрут, дати, кількість пасажирів і вашу IP-адресу.",
-  "checkDoneLive": "Готово: це поточна ціна"
+  "checkDoneLive": "Готово: це поточна ціна",
+  "watchFlight": "Стежити за цим рейсом",
+  "flightMissing": "Google Flights зараз не показує цей рейс. Перевіримо ще раз пізніше."
 }

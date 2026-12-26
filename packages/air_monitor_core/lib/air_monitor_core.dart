@@ -25,6 +25,7 @@ export 'src/provider/provider_error.dart';
 export 'src/provider/provider_registry.dart';
 export 'src/provider/seller_link.dart';
 export 'src/search/criteria_validator.dart';
+export 'src/search/flight_choice.dart';
 export 'src/search/passengers.dart';
 export 'src/search/place.dart';
 export 'src/search/request_throttle.dart';

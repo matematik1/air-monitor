@@ -101,7 +101,7 @@ class _RuleEditorState extends State<RuleEditor> {
               ),
           ],
         ),
-        if (widget.watch.criteria.tripType == TripType.roundTrip) ...[
+        if (widget.watch.criteria.tripType == TripType.roundTrip && widget.watch.flight == null) ...[
           const SizedBox(height: 10),
           SwitchListTile(
             contentPadding: EdgeInsets.zero,

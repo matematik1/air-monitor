@@ -29,15 +29,14 @@ class AppDatabase extends _$AppDatabase {
   AppDatabase(super.executor);
 
   @override
-  int get schemaVersion => 1;
+  int get schemaVersion => 2;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
     onCreate: (m) => m.createAll(),
-    // Future versions: add `from1To2` steps here; never edit v1 tables
-    // in place (AGENTS.md: migrations are append-only, no data loss).
+    // Steps are append-only and never lose data (AGENTS.md).
     onUpgrade: (m, from, to) async {
-      throw UnsupportedError('No migration path from schema $from to $to');
+      if (from < 2) await m.addColumn(watches, watches.flight);
     },
     beforeOpen: (details) async {
       await customStatement('PRAGMA foreign_keys = ON');

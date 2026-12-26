@@ -13,6 +13,7 @@ final class WatchCheckResult {
     required this.error,
     this.liveProblem,
     this.isLive = false,
+    this.flightMissing = false,
   });
 
   final String watchId;
@@ -28,6 +29,9 @@ final class WatchCheckResult {
 
   /// At least one price was read from the live search just now.
   final bool isLive;
+
+  /// The live search answered, but without the flight this watch follows.
+  final bool flightMissing;
 }
 
 enum CheckRefusal { notFound, noProvider, tooSoon }
@@ -123,6 +127,7 @@ final class MonitorEngine {
     final today = TravelDate.fromDateTime(_clock());
     final criteria = watch.criteria;
     final own = criteria.dateCombinations(today: today);
+    if (watch.flight != null) return own;
     final inbound = criteria.inbound;
     final extra = watch.rule.alternativeDateDays;
     if (inbound == null || extra == 0 || watch.rule.urgentMaxTotal == null) return own;
@@ -143,7 +148,9 @@ final class MonitorEngine {
       last = progress;
     }
     final progress = last;
-    final cached = progress?.fares ?? const <FoundFare>[];
+    final flight = watch.flight;
+    bool follows(FoundFare f) => flight == null || flight.matches(f.offer);
+    final cached = (progress?.fares ?? const <FoundFare>[]).where(follows).toList();
     final (confirmed, liveProblem) = await _confirm(watch, cached);
     final checkedAt = _clock().toUtc();
     ProviderErrorCode? error;
@@ -164,7 +171,7 @@ final class MonitorEngine {
     // counts: it must neither enter the history nor cause an alert.
     final fares = [
       ...cached.where((f) => !confirmed.containsKey(f.query.dates)),
-      for (final found in confirmed.values) ...found.fares,
+      for (final found in confirmed.values) ...found.fares.where(follows),
     ];
     return _process(
       watch,
@@ -172,6 +179,7 @@ final class MonitorEngine {
       error: error,
       liveProblem: liveProblem,
       isLive: confirmed.isNotEmpty,
+      flightMissing: flight != null && confirmed.isNotEmpty && fares.isEmpty,
     );
   }
 
@@ -221,6 +229,7 @@ final class MonitorEngine {
     required ProviderErrorCode? error,
     LiveProblem? liveProblem,
     bool isLive = false,
+    bool flightMissing = false,
   }) async {
     final now = _clock();
     final today = TravelDate.fromDateTime(now);
@@ -313,6 +322,7 @@ final class MonitorEngine {
       error: error,
       liveProblem: liveProblem,
       isLive: isLive,
+      flightMissing: flightMissing,
     );
   }
 

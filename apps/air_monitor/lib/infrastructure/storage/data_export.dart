@@ -25,6 +25,7 @@ Future<String> exportProfile(AppServices services, String profileId, {Directory?
           'adults': w.criteria.passengers.adults,
           'childAges': w.criteria.passengers.childAges,
           'cabin': w.criteria.cabin.name,
+          'flight': w.flight?.code,
           'status': w.status.name,
           'maxPrice': w.rule.urgentMaxTotal?.toString(),
           'dropPercent': w.rule.dropThresholdBasisPoints / 100,

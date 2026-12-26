@@ -221,6 +221,21 @@ void main() {
     await tester.close(app);
   });
 
+  testWidgets('a chosen flight gets its own watch', (tester) async {
+    final app = (await tester.runAsync(() => createTestApp(live: FakeLive())))!;
+    await tester.showApp(app, size: const Size(1200, 1600));
+    await searchBarcelona(tester, flexible: true);
+    await tester.tap(find.text('Стежити за цим рейсом').last);
+    await tester.settle();
+    expect(find.text('LOT Polish Airlines LO 441'), findsOneWidget);
+    final watch = (await tester.runAsync(() => app.services.watches.listForProfile(app.controller.profile.id)))!.single;
+    expect((watch.flight?.code, watch.criteria.outbound.flexDays), ('LO441', 0));
+    // The cheaper Wizz Air flight of that day is not this watch's price.
+    expect(find.text('3\u00A0120\u00A0₴'), findsWidgets);
+    expect(find.text('1\u00A0990\u00A0₴'), findsNothing);
+    await tester.close(app);
+  });
+
   testWidgets('an earlier price of another day can be checked now', (tester) async {
     final live = FakeLive();
     final app = (await tester.runAsync(() => createTestApp(prices: true, live: live)))!;

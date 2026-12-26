@@ -1035,4 +1035,11 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get checkDoneLive => 'Done: this is the current price';
+
+  @override
+  String get watchFlight => 'Watch this flight';
+
+  @override
+  String get flightMissing =>
+      'Google Flights does not list this flight now. We will check again later.';
 }

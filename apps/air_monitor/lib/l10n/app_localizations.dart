@@ -1735,6 +1735,18 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Done: this is the current price'**
   String get checkDoneLive;
+
+  /// No description provided for @watchFlight.
+  ///
+  /// In en, this message translates to:
+  /// **'Watch this flight'**
+  String get watchFlight;
+
+  /// No description provided for @flightMissing.
+  ///
+  /// In en, this message translates to:
+  /// **'Google Flights does not list this flight now. We will check again later.'**
+  String get flightMissing;
 }
 
 class _AppLocalizationsDelegate

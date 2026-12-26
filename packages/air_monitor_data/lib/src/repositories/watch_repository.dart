@@ -13,6 +13,7 @@ final class StoredWatch {
     required this.status,
     required this.criteria,
     required this.rule,
+    required this.flight,
     required this.lastCheckedAt,
     required this.lastSuccessAt,
     required this.lastErrorCode,
@@ -23,6 +24,9 @@ final class StoredWatch {
   final WatchStatus status;
   final SearchCriteria criteria;
   final AlertRule rule;
+
+  /// The only flight to follow; `null` follows the cheapest one.
+  final FlightChoice? flight;
   final DateTime? lastCheckedAt;
 
   /// Shown to the user as "last successful check" (never implied current).
@@ -72,6 +76,7 @@ final class WatchRepository {
     required SearchCriteria criteria,
     required AlertRule rule,
     required TravelDate today,
+    FlightChoice? flight,
   }) {
     final issues = validator.validate(criteria, today: today);
     if (issues.isNotEmpty) return Future.value(WatchCriteriaInvalid(issues));
@@ -91,7 +96,7 @@ final class WatchRepository {
 
       final now = _clock().toUtc();
       final id = newId();
-      await _db.into(_db.watches).insert(_toCompanion(id, profileId, criteria, now));
+      await _db.into(_db.watches).insert(_toCompanion(id, profileId, criteria, flight, now));
       await _db.into(_db.alertRules).insert(_ruleCompanion(id, rule, now));
       await _queue.changed(SyncEntity.watch, id, profileId);
       return WatchCreated((await find(profileId: profileId, watchId: id))!);
@@ -225,7 +230,13 @@ final class WatchRepository {
     return (await query.getSingle()).read(count) ?? 0;
   }
 
-  static WatchesCompanion _toCompanion(String id, String profileId, SearchCriteria c, DateTime now) {
+  static WatchesCompanion _toCompanion(
+    String id,
+    String profileId,
+    SearchCriteria c,
+    FlightChoice? flight,
+    DateTime now,
+  ) {
     final inbound = c.inbound;
     return WatchesCompanion.insert(
       id: id,
@@ -246,6 +257,7 @@ final class WatchRepository {
       market: c.market.code,
       displayCurrency: c.displayCurrency.currency.code,
       comparabilitySignature: c.comparabilitySignature,
+      flight: Value(flight?.code),
       createdAt: now,
       updatedAt: now,
     );
@@ -261,6 +273,16 @@ final class WatchRepository {
     maxAlertsPer24h: Value(rule.maxAlertsPer24h),
     updatedAt: now,
   );
+
+  /// A record synced from another version may hold something unreadable; the
+  /// watch then follows the cheapest flight.
+  static FlightChoice? _flight(String? code) {
+    try {
+      return code == null ? null : FlightChoice.parse(code);
+    } on FormatException {
+      return null;
+    }
+  }
 
   static PlaceCode _place(PlaceKind kind, String code) =>
       kind == PlaceKind.airport ? PlaceCode.airport(code) : PlaceCode.city(code);
@@ -298,6 +320,7 @@ final class WatchRepository {
       status: w.status,
       criteria: criteria,
       rule: rule,
+      flight: _flight(w.flight),
       lastCheckedAt: w.lastCheckedAt?.toUtc(),
       lastSuccessAt: w.lastSuccessAt?.toUtc(),
       lastErrorCode: w.lastErrorCode,

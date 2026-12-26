@@ -627,5 +627,7 @@
   "foundEarlier": "Found earlier on Aviasales",
   "sourceGoogle": "Google Flights: prices at this moment",
   "sourceGoogleHint": "The app opens the Google Flights page on your device. Google receives the route, dates, number of passengers and your IP address.",
-  "checkDoneLive": "Done: this is the current price"
+  "checkDoneLive": "Done: this is the current price",
+  "watchFlight": "Watch this flight",
+  "flightMissing": "Google Flights does not list this flight now. We will check again later."
 }

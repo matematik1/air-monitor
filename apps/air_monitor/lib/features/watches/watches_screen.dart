@@ -125,6 +125,7 @@ class _WatchCard extends StatelessWidget {
                     spacing: 8,
                     runSpacing: 6,
                     children: [
+                      if (watch.flight case final flight?) FlightTag(flight),
                       if (watch.status != WatchStatus.active) Tag(formats.watchStatus(watch.status)),
                       if (latest == null) Tag(l10n.noPriceYet),
                       Tag(

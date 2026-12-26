@@ -1,3 +1,4 @@
+import 'package:air_monitor_core/air_monitor_core.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../app/app_scope.dart';
@@ -201,6 +202,17 @@ class Tag extends StatelessWidget {
       ),
     );
   }
+}
+
+/// Which flight a watch follows.
+class FlightTag extends StatelessWidget {
+  const FlightTag(this.flight, {super.key});
+
+  final FlightChoice flight;
+
+  @override
+  Widget build(BuildContext context) =>
+      Tag('${AirlineDirectory.nameOf(flight.carrier)} $flight', icon: Icons.flight, color: context.colors.primary);
 }
 
 Future<bool> confirm(

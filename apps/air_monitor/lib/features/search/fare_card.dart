@@ -168,7 +168,7 @@ class FareCard extends StatelessWidget {
                 TextButton.icon(
                   onPressed: onWatch,
                   icon: const Icon(Icons.notifications_active_outlined, size: 18),
-                  label: Text(l10n.watchAction),
+                  label: Text(FlightChoice.of(offer) == null ? l10n.watchAction : l10n.watchFlight),
                 ),
               ],
             ),

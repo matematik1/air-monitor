@@ -18,7 +18,7 @@ class ResultsView extends StatefulWidget {
   const ResultsView({super.key, required this.criteria, required this.onWatch});
 
   final SearchCriteria criteria;
-  final ValueChanged<SearchCriteria> onWatch;
+  final void Function(SearchCriteria criteria, FoundFare fare) onWatch;
 
   @override
   State<ResultsView> createState() => _ResultsViewState();
@@ -136,7 +136,7 @@ class _ResultsViewState extends State<ResultsView> {
             criteria: widget.criteria,
             rates: _rates,
             directOnly: _directOnly,
-            onWatch: () => widget.onWatch(widget.criteria),
+            onWatch: (fare) => widget.onWatch(widget.criteria, fare),
             onAnswer: (dates) {
               if (mounted) setState(() => _confirmed = dates);
             },
@@ -192,7 +192,7 @@ class _ResultsViewState extends State<ResultsView> {
           Text(l10n.priceDisclaimer, style: context.text.bodyMedium?.copyWith(color: context.colors.onSurfaceVariant)),
           const SizedBox(height: 12),
           for (final fare in fresh.take(60)) ...[
-            FareCard(fare: fare, rates: _rates, onWatch: () => widget.onWatch(widget.criteria)),
+            FareCard(fare: fare, rates: _rates, onWatch: () => widget.onWatch(widget.criteria, fare)),
             const SizedBox(height: 12),
           ],
           // An old low price must not outrank a fresh one.
@@ -201,7 +201,7 @@ class _ResultsViewState extends State<ResultsView> {
             Text(l10n.olderPrices, style: context.text.titleSmall?.copyWith(color: context.colors.tertiary)),
             const SizedBox(height: 10),
             for (final fare in older.take(60)) ...[
-              FareCard(fare: fare, rates: _rates, onWatch: () => widget.onWatch(widget.criteria)),
+              FareCard(fare: fare, rates: _rates, onWatch: () => widget.onWatch(widget.criteria, fare)),
               const SizedBox(height: 12),
             ],
           ],

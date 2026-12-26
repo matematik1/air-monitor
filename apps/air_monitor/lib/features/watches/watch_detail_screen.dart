@@ -55,6 +55,7 @@ class _WatchDetailScreenState extends State<WatchDetailScreen> {
       (_, CheckRefusal.tooSoon) => l10n.checkTooSoon,
       (_, CheckRefusal.noProvider) => l10n.errorSourceOff,
       (WatchCheckResult(:final error?), _) => Formats(l10n).providerError(error),
+      (WatchCheckResult(flightMissing: true), _) => l10n.flightMissing,
       (WatchCheckResult(recorded: 0), _) => l10n.checkNoData,
       (WatchCheckResult(isLive: true), _) => l10n.checkDoneLive,
       _ => l10n.checkDone,
@@ -145,6 +146,10 @@ class _WatchDetailScreenState extends State<WatchDetailScreen> {
                         '${l10n.passengerCount(watch.criteria.passengers.total)} · ${formats.cabin(watch.criteria.cabin)}',
                         style: context.text.bodyLarge?.copyWith(color: context.colors.onSurfaceVariant),
                       ),
+                      if (watch.flight case final flight?) ...[
+                        const SizedBox(height: 8),
+                        Align(alignment: Alignment.centerLeft, child: FlightTag(flight)),
+                      ],
                       const SizedBox(height: 12),
                       Wrap(
                         spacing: 8,

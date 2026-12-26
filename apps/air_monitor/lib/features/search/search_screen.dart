@@ -1,5 +1,6 @@
 import 'package:air_monitor_core/air_monitor_core.dart';
 import 'package:air_monitor_data/air_monitor_data.dart';
+import 'package:air_monitor_services/air_monitor_services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../app/app_scope.dart';
@@ -10,7 +11,12 @@ import 'results_view.dart';
 import 'search_form.dart';
 
 /// Creates a watch and tells the user what happened.
-Future<void> createWatch(BuildContext context, SearchCriteria criteria) async {
+///
+/// With [fare] the watch follows exactly that flight on its dates; without,
+/// the cheapest one for the whole search.
+Future<void> createWatch(BuildContext context, SearchCriteria search, [FoundFare? fare]) async {
+  final flight = fare == null ? null : FlightChoice.of(fare.offer);
+  final criteria = fare == null || flight == null ? search : _exactly(search, fare);
   final l10n = context.l10n;
   final messenger = ScaffoldMessenger.of(context);
   final navigator = Navigator.of(context);
@@ -21,6 +27,7 @@ Future<void> createWatch(BuildContext context, SearchCriteria criteria) async {
     criteria: criteria,
     rule: AlertRule(),
     today: services.today,
+    flight: flight,
   );
   switch (result) {
     case WatchCreated(:final watch):
@@ -35,6 +42,24 @@ Future<void> createWatch(BuildContext context, SearchCriteria criteria) async {
     case WatchRefused():
       messenger.showSnackBar(SnackBar(content: Text(l10n.watchLimitReached)));
   }
+}
+
+/// The same search narrowed to the dates and airports of [fare], so that its
+/// flight cannot be confused with one of another day.
+SearchCriteria _exactly(SearchCriteria search, FoundFare fare) {
+  final leg = fare.offer.itinerary.outbound;
+  final back = fare.query.dates.inbound;
+  return SearchCriteria(
+    origin: PlaceCode.airport(leg.origin),
+    destination: PlaceCode.airport(leg.destination),
+    tripType: search.tripType,
+    outbound: DateWindow(fare.query.dates.outbound),
+    inbound: back == null ? null : DateWindow(back),
+    passengers: search.passengers,
+    cabin: search.cabin,
+    market: search.market,
+    displayCurrency: search.displayCurrency,
+  );
 }
 
 class SearchScreen extends StatefulWidget {
@@ -69,7 +94,7 @@ class _SearchScreenState extends State<SearchScreen> {
                     body: SkyBackdrop(
                       child: SafeArea(
                         child: PageBody(
-                          children: [ResultsView(criteria: c, onWatch: (criteria) => createWatch(context, criteria))],
+                          children: [ResultsView(criteria: c, onWatch: (c, fare) => createWatch(context, c, fare))],
                         ),
                       ),
                     ),
@@ -101,7 +126,7 @@ class _SearchScreenState extends State<SearchScreen> {
               child: criteria == null
                   ? EmptyState(icon: Icons.flight_takeoff, title: l10n.welcomeTitle, body: l10n.searchEmptyBody)
                   : PageBody(
-                      children: [ResultsView(criteria: criteria, onWatch: (c) => createWatch(context, c))],
+                      children: [ResultsView(criteria: criteria, onWatch: (c, fare) => createWatch(context, c, fare))],
                     ),
             ),
           ],

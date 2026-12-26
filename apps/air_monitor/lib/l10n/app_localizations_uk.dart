@@ -1059,4 +1059,11 @@ class AppLocalizationsUk extends AppLocalizations {
 
   @override
   String get checkDoneLive => 'Готово: це поточна ціна';
+
+  @override
+  String get watchFlight => 'Стежити за цим рейсом';
+
+  @override
+  String get flightMissing =>
+      'Google Flights зараз не показує цей рейс. Перевіримо ще раз пізніше.';
 }

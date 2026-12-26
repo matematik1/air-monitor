@@ -67,7 +67,7 @@ class LiveSection extends StatefulWidget {
   final SearchCriteria criteria;
   final ExchangeRateSnapshot? rates;
   final bool directOnly;
-  final VoidCallback onWatch;
+  final ValueChanged<FoundFare> onWatch;
 
   /// The dates whose cached prices are now superseded; `null` while unknown.
   final ValueChanged<DateCombination?> onAnswer;
@@ -148,7 +148,7 @@ class _LiveSectionState extends State<LiveSection> {
     if (fares.isEmpty) return [Notice(l10n.liveNone)];
     return [
       for (final fare in fares.take(_shown)) ...[
-        FareCard(fare: fare, rates: widget.rates, onWatch: widget.onWatch),
+        FareCard(fare: fare, rates: widget.rates, onWatch: () => widget.onWatch(fare)),
         const SizedBox(height: 12),
       ],
       if (fares.length > _shown)
