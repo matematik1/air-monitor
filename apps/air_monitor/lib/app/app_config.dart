@@ -19,8 +19,5 @@ abstract final class AppConfig {
     defaultValue: 'sb_publishable__m_LJ331CyG6OCfO2rZwzQ_CLL8pz4w',
   );
 
-  /// Telegram bot user name without `@`. Empty: the channel is hidden.
-  static const String telegramBot = String.fromEnvironment('TELEGRAM_BOT_USERNAME');
-
   static const String version = '1.0.0';
 }

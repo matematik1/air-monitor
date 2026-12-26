@@ -1,0 +1,5 @@
+{
+  "$schema": "./node_modules/@tgcloud/cli/schema/tgcloud.json",
+  // Collects waiting alerts from Supabase once a minute.
+  "schedules": { "deliver": { "task": "deliver", "cron": "* * * * *" } }
+}

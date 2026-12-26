@@ -85,11 +85,12 @@ class _ResultsViewState extends State<ResultsView> {
       );
     }
     final progress = _progress;
-    if (progress == null)
+    if (progress == null) {
       return const Padding(
         padding: EdgeInsets.all(48),
         child: Center(child: CircularProgressIndicator()),
       );
+    }
 
     final cabinUnsupported = progress.total == 0 && context.services.registry.providers.isNotEmpty;
     final error = progress.errors.values.firstOrNull;

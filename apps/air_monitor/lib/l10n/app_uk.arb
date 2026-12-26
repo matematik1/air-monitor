@@ -164,7 +164,7 @@
   "channelTelegram": "Telegram",
   "channelEmail": "Пошта",
   "channelEmailHint": "Недоступно в безкоштовній версії: для листів потрібен власний домен",
-  "telegramSoon": "Потрібен вхід в акаунт і підключений бот",
+  "telegramSoon": "Увійдіть в акаунт, щоб підключити",
   "telegramConnect": "Підключити",
   "telegramDisconnect": "Відключити",
   "telegramConnected": "Підключено",

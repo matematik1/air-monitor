@@ -1,0 +1,14 @@
+{
+  "name": "air-monitor-telegram-bot",
+  "private": true,
+  "type": "module",
+  "engines": { "node": ">=18" },
+  "scripts": {
+    "test": "node --test --experimental-loader ./test/sdk-loader.mjs test/bot.test.mjs",
+    "status": "tgcloud status",
+    "deploy": "tgcloud push"
+  },
+  "devDependencies": {
+    "@tgcloud/cli": "0.3.0"
+  }
+}

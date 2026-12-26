@@ -13,6 +13,7 @@ import '../../infrastructure/storage/data_export.dart';
 import '../../ui/format.dart';
 import '../../ui/widgets.dart';
 import 'sign_in_dialog.dart';
+import 'telegram_tile.dart';
 
 class SettingsScreen extends StatelessWidget {
   const SettingsScreen({super.key});
@@ -127,6 +128,7 @@ class _Notifications extends StatelessWidget {
                 await preferences.saveNotifications(app.profile.id, settings.copyWith(system: on));
               },
             ),
+            TelegramTile(settings: settings),
             ListTile(
               contentPadding: EdgeInsets.zero,
               enabled: false,

@@ -4,6 +4,7 @@ import 'dart:ui';
 import 'package:air_monitor_data/air_monitor_data.dart';
 
 import '../infrastructure/account/account_service.dart';
+import '../infrastructure/account/telegram_service.dart';
 import '../infrastructure/notifications/alert_dispatcher.dart';
 import '../infrastructure/notifications/local_notifier.dart';
 import '../infrastructure/storage/local_storage.dart';
@@ -20,12 +21,17 @@ sealed class AppRuntime {
     final services = AppServices(database: storage.database, airports: await AppServices.loadAirports());
     final notifier = await LocalNotifier.start(onOpen: onOpenWatch);
     final account = await AccountService.start();
+    final telegram = account == null ? null : TelegramService(account.client);
     final controller = AppController(
       services: services,
       profile: storage.activeProfile,
-      dispatcher: AlertDispatcher(services, {NotificationChannel.system: ?notifier}),
+      dispatcher: AlertDispatcher(services, {
+        NotificationChannel.system: ?notifier,
+        NotificationChannel.telegram: ?telegram,
+      }),
       account: account,
       notifier: notifier,
+      telegram: telegram,
     );
     if (!background) controller.listenToAccount();
     return RuntimeReady(controller);

@@ -6,6 +6,7 @@ import 'package:air_monitor_services/air_monitor_services.dart';
 import 'package:flutter/foundation.dart';
 
 import '../infrastructure/account/account_service.dart';
+import '../infrastructure/account/telegram_service.dart';
 import '../infrastructure/background/desktop_shell.dart';
 import '../infrastructure/notifications/alert_dispatcher.dart';
 import '../infrastructure/notifications/local_notifier.dart';
@@ -20,6 +21,7 @@ final class AppController extends ChangeNotifier {
     required this.dispatcher,
     this.account,
     this.notifier,
+    this.telegram,
   });
 
   final AppServices services;
@@ -28,6 +30,7 @@ final class AppController extends ChangeNotifier {
   /// `null` when the cloud is not available; guest mode only.
   final AccountService? account;
   final LocalNotifier? notifier;
+  final TelegramService? telegram;
 
   /// Windows tray integration; `null` elsewhere.
   DesktopShell? desktop;

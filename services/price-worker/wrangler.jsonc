@@ -15,8 +15,8 @@
     {
       "binding": "DB",
       "database_name": "air-monitor-prices",
-      // Placeholder for local use. Replace with the id printed by `wrangler d1 create`.
-      "database_id": "00000000-0000-0000-0000-000000000000",
+      // Identifier only, not a secret.
+      "database_id": "d7d996cc-4099-4b3f-accd-23b0a067aeed",
       "migrations_dir": "migrations"
     }
   ],

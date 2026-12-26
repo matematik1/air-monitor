@@ -405,7 +405,7 @@
   "channelTelegram": "Telegram",
   "channelEmail": "Email",
   "channelEmailHint": "Not available in the free version: sending mail needs an own domain",
-  "telegramSoon": "Needs an account and a connected bot",
+  "telegramSoon": "Sign in to connect",
   "telegramConnect": "Connect",
   "telegramDisconnect": "Disconnect",
   "telegramConnected": "Connected",
