@@ -28,16 +28,18 @@ export const HOUR_MS = 3_600_000;
 export const DAY_MS = 24 * HOUR_MS;
 
 export const CACHE_TTL_MS = 3 * HOUR_MS;
-/** Upstream serves fares that travellers found within the last 48 hours. */
-export const MAX_AGE_HOURS = 48;
+/** Upstream keeps fares that travellers found within the last seven days. */
+export const MAX_AGE_HOURS = 168;
+/** The Aviasales site whose searches are preferred. */
+export const MARKET = "ua";
 
 export const CLIENT_HOURLY_LIMIT = 60;
 export const CLIENT_DAILY_LIMIT = 400;
 
-export const DEFAULT_UPSTREAM_DAILY_CAP = 5000;
-export const UPSTREAM_CALLS_PER_SEARCH = 2;
+export const DEFAULT_UPSTREAM_DAILY_CAP = 20_000;
 export const MAX_UPSTREAM_BODY_BYTES = 1_048_576;
-export const MAX_FARES = 30;
+/** Fares kept per month; a month of single dates needs 31. */
+export const MAX_MONTH_FARES = 200;
 
 /** Longer than the upstream timeout, so a lease outlives the call it protects. */
 export const LEASE_MS = 15_000;

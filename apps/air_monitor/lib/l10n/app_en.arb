@@ -21,7 +21,7 @@
   "continueAction": "Continue",
   "welcomeTitle": "Watch airfare prices",
   "welcomeTagline": "Air Monitor checks prices every day and tells you when they drop.",
-  "welcomePoint1": "Prices are real: found on Aviasales in the last 48 hours. Each one shows when.",
+  "welcomePoint1": "Prices are real: found on Aviasales in the last 7 days. Each one shows when.",
   "welcomePoint2": "We sell nothing. You buy on the airline's or seller's site, which shows the final price.",
   "welcomePoint3": "Your data stays on your device, encrypted.",
   "welcomeStart": "Start searching",
@@ -105,7 +105,7 @@
     }
   },
   "noResultsTitle": "No recent prices for these dates",
-  "noResultsBody": "This does not mean there are no flights, only that nobody searched for them lately. Check on the site, or create a watch and we will tell you when a price appears.",
+  "noResultsBody": "This does not mean there are no flights, only that nobody searched for them lately. Check on the site, or create a watch and the app will look for a price every day.",
   "openAviasales": "Open on Aviasales",
   "openGoogleFlights": "Open in Google Flights",
   "openAirline": "{airline} website",
@@ -148,7 +148,7 @@
       }
     }
   },
-  "foundWithin": "Found within the last 48 h",
+  "foundWithin": "Found within the last 7 days",
   "enteredAgo": "Entered {ago}",
   "@enteredAgo": {
     "placeholders": {
@@ -461,7 +461,7 @@
   "runInTray": "Keep running after the window is closed",
   "launchAtStartup": "Start with Windows",
   "sourcesTitle": "Price sources",
-  "sourceAviasales": "Aviasales: prices found by its users in 48 h",
+  "sourceAviasales": "Aviasales: prices found by its users in the last 7 days",
   "sourceOk": "Working",
   "sourceIdle": "Not used yet",
   "sourcePaused": "Paused after errors",
@@ -531,10 +531,30 @@
   "aboutBody": "Air Monitor only shows prices and opens sellers' sites. You buy and pay there.",
   "aboutData": "Airports: OurAirports (public domain) and Wikidata (CC0). Exchange rates: National Bank of Ukraine, bank.gov.ua.",
   "privacy": "Privacy",
-  "privacyBody": "On this device: routes, dates, number and ages of passengers, prices. The database is encrypted. We never collect names, passports or payment data.\n\nSearches send only airport codes, dates and currency to our server. To limit abuse, the server keeps an anonymised fingerprint of the IP address for up to 2 days.\n\nIf you sign in, your email, watches and 15 days of history are copied to the cloud (Supabase, EU). You can delete them in Settings.",
+  "privacyBody": "On this device: routes, dates, number and ages of passengers, prices. The database is encrypted. We never collect names, passports or payment data.\n\nSearches send only airport codes, the travel month and currency to our server. To limit abuse, the server keeps an anonymised fingerprint of the IP address for up to 2 days.\n\nIf you sign in, your email, watches and 15 days of history are copied to the cloud (Supabase, EU). You can delete them in Settings.",
   "licenses": "Licences",
   "linkFailed": "Could not open the site",
   "trayShow": "Open Air Monitor",
   "trayCheck": "Check prices",
-  "trayExit": "Exit"
+  "trayExit": "Exit",
+  "airlineUnknown": "Airline shown on Aviasales",
+  "timeOnSite": "departure time on the site",
+  "soldBy": "sold by {seller}",
+  "splitTicket": "Two separate tickets",
+  "splitTicketNote": "The sum of two one-way tickets. They are bought separately, so a change to one flight does not affect the other.",
+  "allAirports": "All airports: {codes}",
+  "@soldBy": {
+    "placeholders": {
+      "seller": {
+        "type": "String"
+      }
+    }
+  },
+  "@allAirports": {
+    "placeholders": {
+      "codes": {
+        "type": "String"
+      }
+    }
+  }
 }

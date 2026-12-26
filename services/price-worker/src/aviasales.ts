@@ -1,54 +1,61 @@
-import { type Deps, MAX_FARES, MAX_UPSTREAM_BODY_BYTES } from "./config";
-import { type Fare, parseFares } from "./fares";
+import { type Deps, MARKET, MAX_MONTH_FARES, MAX_UPSTREAM_BODY_BYTES } from "./config";
+import { type Fare, mergeDays, parseDays, parseTickets } from "./fares";
 import { ApiError } from "./http";
 import type { FareQuery } from "./validation";
 
 const DEFAULT_RETRY_AFTER_SECONDS = 60;
 const MAX_RETRY_AFTER_SECONDS = 3600;
 
-export async function searchFares(query: FareQuery, token: string, deps: Deps): Promise<Fare[]> {
-  const [items, latestItems] = await Promise.all([
-    fetchItems("prices_for_dates", pricesParams(query), query, token, deps),
-    // Only adds observation times, so its failure must not lose the fares.
-    fetchItems("get_latest_prices", latestParams(query), query, token, deps).catch(() => []),
+export const callsPerSearch = (query: FareQuery): number => (query.returnMonth === null ? 2 : 1);
+
+/**
+ * All known fares of the requested month(s). One-way searches combine two
+ * methods: prices_for_dates knows the flight, month-matrix knows more dates.
+ */
+export async function searchMonth(query: FareQuery, token: string, deps: Deps): Promise<Fare[]> {
+  const tickets = fetchItems("/aviasales/v3/prices_for_dates", ticketParams(query), query, token, deps);
+  if (query.returnMonth !== null) return parseTickets(await tickets, query, deps.now());
+  const [items, days] = await Promise.all([
+    tickets,
+    // Only adds dates, so its failure must not lose the tickets.
+    fetchItems("/v2/prices/month-matrix", matrixParams(query), query, token, deps).catch(() => []),
   ]);
-  return parseFares(items, latestItems, query, deps.now());
+  const now = deps.now();
+  return mergeDays(parseTickets(items, query, now), parseDays(days, query, now));
 }
 
-function pricesParams(query: FareQuery): URLSearchParams {
+function ticketParams(query: FareQuery): URLSearchParams {
   const params = new URLSearchParams({
     origin: query.origin,
     destination: query.destination,
-    departure_at: query.depart,
+    departure_at: query.departMonth,
   });
-  if (query.returnDate !== null) params.set("return_at", query.returnDate);
-  params.set("one_way", String(query.returnDate === null));
-  params.set("direct", String(query.direct));
+  if (query.returnMonth !== null) params.set("return_at", query.returnMonth);
+  params.set("one_way", String(query.returnMonth === null));
   params.set("currency", query.currency);
+  params.set("market", MARKET);
   params.set("sorting", "price");
   params.set("unique", "false");
-  params.set("limit", String(MAX_FARES));
+  params.set("limit", String(MAX_MONTH_FARES));
   params.set("page", "1");
   return params;
 }
 
-function latestParams(query: FareQuery): URLSearchParams {
+function matrixParams(query: FareQuery): URLSearchParams {
   return new URLSearchParams({
     origin: query.origin,
     destination: query.destination,
-    beginning_of_period: query.depart,
-    period_type: "day",
-    one_way: String(query.returnDate === null),
+    month: `${query.departMonth}-01`,
+    one_way: "true",
     currency: query.currency,
-    sorting: "price",
-    limit: "100",
-    page: "1",
+    market: MARKET,
+    limit: "31",
     show_to_affiliates: "false",
   });
 }
 
 async function fetchItems(
-  method: string,
+  path: string,
   params: URLSearchParams,
   query: FareQuery,
   token: string,
@@ -57,7 +64,7 @@ async function fetchItems(
   const signal = AbortSignal.timeout(deps.upstreamTimeoutMs);
   let text: string;
   try {
-    const response = await deps.fetch(`${deps.apiOrigin}/aviasales/v3/${method}?${params}`, {
+    const response = await deps.fetch(`${deps.apiOrigin}${path}?${params}`, {
       method: "GET",
       headers: {
         "X-Access-Token": token,

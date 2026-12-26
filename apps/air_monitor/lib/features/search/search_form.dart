@@ -10,8 +10,8 @@ import 'place_picker.dart';
 
 /// Editable search state, kept while the user switches tabs.
 final class SearchDraft {
-  Airport? from;
-  Airport? to;
+  PlaceOption? from;
+  PlaceOption? to;
   TripType tripType = TripType.oneWay;
   TravelDate? outbound;
   TravelDate? inbound;
@@ -36,8 +36,8 @@ final class SearchDraft {
     if (out == null) return (null, l10n.issueChooseDate);
     if (isRoundTrip && inbound == null) return (null, l10n.issueReturnMissing);
     final criteria = SearchCriteria(
-      origin: PlaceCode.airport(origin.iata),
-      destination: PlaceCode.airport(destination.iata),
+      origin: origin.place,
+      destination: destination.place,
       tripType: tripType,
       outbound: DateWindow(out, flexDays: outboundFlex),
       inbound: isRoundTrip ? DateWindow(inbound!, flexDays: inboundFlex) : null,
@@ -103,7 +103,7 @@ class _SearchFormState extends State<SearchForm> {
 
   Future<void> _pickPlace({required bool origin}) async {
     final l10n = context.l10n;
-    final picked = await pickAirport(context, title: origin ? l10n.from : l10n.to);
+    final picked = await pickPlace(context, title: origin ? l10n.from : l10n.to);
     if (picked == null || !mounted) return;
     _change(() => origin ? _d.from = picked : _d.to = picked);
   }
@@ -169,7 +169,7 @@ class _SearchFormState extends State<SearchForm> {
                   key: const Key('from'),
                   icon: Icons.flight_takeoff,
                   label: l10n.from,
-                  value: _d.from == null ? null : '${_d.from!.city(locale)} (${_d.from!.iata})',
+                  value: _d.from == null ? null : '${_d.from!.airport.city(locale)} (${_d.from!.code})',
                   placeholder: l10n.choosePlace,
                   onTap: () => _pickPlace(origin: true),
                 ),
@@ -178,7 +178,7 @@ class _SearchFormState extends State<SearchForm> {
                   key: const Key('to'),
                   icon: Icons.flight_land,
                   label: l10n.to,
-                  value: _d.to == null ? null : '${_d.to!.city(locale)} (${_d.to!.iata})',
+                  value: _d.to == null ? null : '${_d.to!.airport.city(locale)} (${_d.to!.code})',
                   placeholder: l10n.choosePlace,
                   onTap: () => _pickPlace(origin: false),
                 ),

@@ -22,12 +22,12 @@ ProviderRegistry buildProviderRegistry({
           http: RestrictedHttp(allowedHosts: {url.host}, userAgent: 'AirMonitor/${AppConfig.version}'),
           clock: now,
         ),
-        // The Worker caches answers, so calls are cheap; it also has its
-        // own hourly and daily limits.
+        // One call is one pair of dates; the provider turns the dates of a
+        // month into a single request, and the Worker has its own limits.
         limits: const ExecutionLimits(
           maxConcurrent: 4,
-          minInterval: Duration(milliseconds: 60),
-          dailyQuota: 380,
+          minInterval: Duration(milliseconds: 5),
+          dailyQuota: 4000,
           timeout: Duration(seconds: 30),
         ),
         quota: quota,

@@ -4,11 +4,11 @@ import { ApiError } from "./http";
 export interface FareQuery {
   origin: string;
   destination: string;
-  depart: string;
-  /** null means a one-way search. */
-  returnDate: string | null;
-  currency: "eur" | "usd";
-  direct: boolean;
+  /** YYYY-MM. */
+  departMonth: string;
+  /** YYYY-MM; null means a one-way search. */
+  returnMonth: string | null;
+  currency: "uah" | "eur" | "usd";
 }
 
 const ALLOWED_PARAMS = new Set([
@@ -17,10 +17,10 @@ const ALLOWED_PARAMS = new Set([
   "depart",
   "return",
   "currency",
-  "direct",
 ]);
 const IATA = /^[A-Z]{3}$/;
 const CALENDAR_DATE = /^\d{4}-\d{2}-\d{2}$/;
+const CALENDAR_MONTH = /^\d{4}-(?:0[1-9]|1[0-2])$/;
 const MAX_DAYS_AHEAD = 366;
 
 export function utcDay(epochMs: number): string {
@@ -45,40 +45,34 @@ export function parseFareQuery(params: URLSearchParams, now: number): FareQuery 
   const destination = values.get("destination") ?? "";
   if (!IATA.test(origin) || !IATA.test(destination) || origin === destination) throw invalid();
 
-  // YYYY-MM-DD strings compare in calendar order.
-  const depart = values.get("depart") ?? "";
+  // YYYY-MM strings compare in calendar order.
+  const departMonth = values.get("depart") ?? "";
+  const first = utcDay(now - DAY_MS).slice(0, 7);
+  const last = utcDay(now + MAX_DAYS_AHEAD * DAY_MS).slice(0, 7);
+  if (!CALENDAR_MONTH.test(departMonth) || departMonth < first || departMonth > last) throw invalid();
+
+  const returnMonth = values.get("return") ?? null;
   if (
-    !isCalendarDate(depart) ||
-    depart < utcDay(now - DAY_MS) ||
-    depart > utcDay(now + MAX_DAYS_AHEAD * DAY_MS)
+    returnMonth !== null &&
+    (!CALENDAR_MONTH.test(returnMonth) || returnMonth < departMonth || returnMonth > last)
   ) {
     throw invalid();
   }
 
-  const returnDate = values.get("return") ?? null;
-  if (returnDate !== null) {
-    const latest = utcDay(Date.parse(`${depart}T00:00:00Z`) + MAX_DAYS_AHEAD * DAY_MS);
-    if (!isCalendarDate(returnDate) || returnDate < depart || returnDate > latest) throw invalid();
-  }
-
   const currency = values.get("currency");
-  if (currency !== "eur" && currency !== "usd") throw invalid();
+  if (currency !== "uah" && currency !== "eur" && currency !== "usd") throw invalid();
 
-  const direct = values.get("direct");
-  if (direct !== undefined && direct !== "1") throw invalid();
-
-  return { origin, destination, depart, returnDate, currency, direct: direct === "1" };
+  return { origin, destination, departMonth, returnMonth, currency };
 }
 
 export function cacheKey(query: FareQuery): string {
   return [
-    "v1",
+    "v3",
     query.origin,
     query.destination,
-    query.depart,
-    query.returnDate ?? "-",
+    query.departMonth,
+    query.returnMonth ?? "-",
     query.currency,
-    query.direct ? "direct" : "any",
   ].join("|");
 }
 

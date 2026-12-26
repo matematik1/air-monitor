@@ -1,3 +1,5 @@
+import '../search/place.dart';
+
 /// One airport of the bundled directory (tools/data/build_airports.py).
 final class Airport {
   const Airport({
@@ -21,6 +23,56 @@ final class Airport {
   final String nameEn;
 
   String city(String locale) => locale == 'uk' ? (cityUk ?? cityEn) : cityEn;
+}
+
+/// All airports of one city, searched together under a metropolitan code.
+final class MetroArea {
+  const MetroArea(this.code, this.airports);
+
+  final String code;
+
+  /// Main airport first; its city name names the area.
+  final List<String> airports;
+
+  static const List<MetroArea> all = [
+    MetroArea('LON', ['LHR', 'LGW', 'STN', 'LTN', 'LCY', 'SEN']),
+    MetroArea('PAR', ['CDG', 'ORY', 'BVA']),
+    MetroArea('MIL', ['MXP', 'LIN', 'BGY']),
+    MetroArea('ROM', ['FCO', 'CIA']),
+    MetroArea('WAW', ['WAW', 'WMI']),
+    MetroArea('IST', ['IST', 'SAW']),
+    MetroArea('STO', ['ARN', 'NYO', 'BMA']),
+    MetroArea('OSL', ['OSL', 'TRF']),
+    MetroArea('BRU', ['BRU', 'CRL']),
+    MetroArea('BUH', ['OTP', 'BBU']),
+    MetroArea('VCE', ['VCE', 'TSF']),
+    MetroArea('TCI', ['TFS', 'TFN']),
+    MetroArea('NYC', ['JFK', 'EWR', 'LGA']),
+    MetroArea('WAS', ['IAD', 'DCA', 'BWI']),
+    MetroArea('CHI', ['ORD', 'MDW']),
+    MetroArea('TYO', ['HND', 'NRT']),
+    MetroArea('SEL', ['ICN', 'GMP']),
+    MetroArea('DXB', ['DXB', 'DWC']),
+  ];
+
+  /// The area an airport belongs to.
+  static MetroArea? of(String airport) => all.where((m) => m.airports.contains(airport)).firstOrNull;
+
+  static MetroArea? byCode(String code) => all.where((m) => m.code == code).firstOrNull;
+}
+
+/// Something the user can pick: one airport or a whole city.
+final class PlaceOption {
+  const PlaceOption.airport(this.airport) : area = null;
+  const PlaceOption.city(this.airport, MetroArea this.area);
+
+  /// The airport itself, or the main airport of the city.
+  final Airport airport;
+  final MetroArea? area;
+
+  bool get isCity => area != null;
+  String get code => area?.code ?? airport.iata;
+  PlaceCode get place => isCity ? PlaceCode.city(code) : PlaceCode.airport(code);
 }
 
 /// Offline airport search by code, city (Ukrainian or English), airport name
@@ -72,6 +124,40 @@ final class AirportDirectory {
   int get length => _airports.length;
 
   Airport? byCode(String iata) => _byCode[iata.toUpperCase()];
+
+  /// City name for a chosen place, also for metropolitan codes.
+  String placeName(PlaceCode place, String locale) {
+    final area = place.kind == PlaceKind.city ? MetroArea.byCode(place.code) : null;
+    return byCode(area?.airports.first ?? place.code)?.city(locale) ?? place.code;
+  }
+
+  PlaceOption? optionFor(PlaceCode place) {
+    final area = place.kind == PlaceKind.city ? MetroArea.byCode(place.code) : null;
+    final airport = byCode(area?.airports.first ?? place.code);
+    if (airport == null) return null;
+    return area == null ? PlaceOption.airport(airport) : PlaceOption.city(airport, area);
+  }
+
+  /// Like [search], with "all airports" entries before the first airport of
+  /// a city that has several.
+  List<PlaceOption> searchPlaces(String query, {int limit = 20}) {
+    final result = <PlaceOption>[];
+    final added = <String>{};
+    final typed = query.trim().toUpperCase();
+    if (MetroArea.byCode(typed) case final area?) {
+      final main = byCode(area.airports.first);
+      if (main != null && added.add(area.code)) result.add(PlaceOption.city(main, area));
+    }
+    for (final airport in search(query, limit: limit)) {
+      for (final area in MetroArea.all) {
+        if (!area.airports.contains(airport.iata) || !added.add(area.code)) continue;
+        final main = byCode(area.airports.first);
+        if (main != null) result.add(PlaceOption.city(main, area));
+      }
+      result.add(PlaceOption.airport(airport));
+    }
+    return result.take(limit).toList();
+  }
 
   String countryName(String code, String locale) {
     final names = _countries[code];

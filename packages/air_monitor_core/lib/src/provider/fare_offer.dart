@@ -68,7 +68,8 @@ final class Leg {
   Leg(List<Segment> segments)
       : segments = List.unmodifiable(segments),
         _summaryStops = null,
-        durationKnown = true {
+        durationKnown = true,
+      timeKnown = true {
     if (segments.isEmpty) throw ArgumentError('A leg needs at least one segment');
     for (var i = 1; i < segments.length; i++) {
       if (!segments[i].departure.utc.isAfter(segments[i - 1].arrival.utc)) {
@@ -79,7 +80,7 @@ final class Leg {
 
   /// A leg whose source reports only the end points and the number of stops.
   /// [whole] spans the full journey; its carrier is the first marketing one.
-  Leg.summary(Segment whole, {required int stops, this.durationKnown = true})
+  Leg.summary(Segment whole, {required int stops, this.durationKnown = true, this.timeKnown = true})
       : segments = List.unmodifiable([whole]),
         _summaryStops = stops {
     if (stops < 0 || stops > 9) throw ArgumentError.value(stops, 'stops');
@@ -90,6 +91,9 @@ final class Leg {
 
   /// False when the source gave no duration; [arrival] is then a placeholder.
   final bool durationKnown;
+
+  /// False when only the travel day is known; [departure] is then noon.
+  final bool timeKnown;
 
   /// True when transfer airports and connecting flights are unknown.
   bool get isSummary => _summaryStops != null;
@@ -228,6 +232,7 @@ final class FareOffer {
     this.nature = PriceNature.liveQuote,
     this.ageUncertainty,
     this.granularity = PriceGranularity.itinerary,
+    this.isSplitTicket = false,
   }) : observedAt = observedAt.toUtc();
 
   final String providerId;
@@ -248,6 +253,9 @@ final class FareOffer {
   /// `null` when [observedAt] is exact.
   final Duration? ageUncertainty;
   final PriceGranularity granularity;
+
+  /// A round trip made of two separate one-way tickets.
+  final bool isSplitTicket;
 
   bool get isDemo => dataKind == ProviderDataKind.demo;
 

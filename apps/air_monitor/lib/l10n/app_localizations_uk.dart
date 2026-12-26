@@ -35,10 +35,12 @@ class AppLocalizationsUk extends AppLocalizations {
       'Ключ шифрування локальних даних не знайдено, тому збережені відстеження не прочитати. Нічого не видалено.';
 
   @override
-  String get storageCannotOpen => 'Не вдалося безпечно відкрити локальні дані. Нічого не видалено.';
+  String get storageCannotOpen =>
+      'Не вдалося безпечно відкрити локальні дані. Нічого не видалено.';
 
   @override
-  String get storageUnavailable => 'Локальне сховище зараз недоступне. Нічого не видалено.';
+  String get storageUnavailable =>
+      'Локальне сховище зараз недоступне. Нічого не видалено.';
 
   @override
   String get storageReset => 'Почати з порожніми даними';
@@ -72,18 +74,20 @@ class AppLocalizationsUk extends AppLocalizations {
   String get welcomeTitle => 'Стежте за цінами на авіаквитки';
 
   @override
-  String get welcomeTagline => 'Air Monitor щодня перевіряє ціни й сповіщає, коли вони падають.';
+  String get welcomeTagline =>
+      'Air Monitor щодня перевіряє ціни й сповіщає, коли вони падають.';
 
   @override
   String get welcomePoint1 =>
-      'Ціни справжні: їх знайшли на Aviasales за останні 48 годин. Біля кожної видно, коли саме.';
+      'Ціни справжні: їх знайшли на Aviasales за останні 7 днів. Біля кожної видно, коли саме.';
 
   @override
   String get welcomePoint2 =>
       'Ми нічого не продаємо. Купуєте ви на сайті авіакомпанії або продавця, там і видно остаточну ціну.';
 
   @override
-  String get welcomePoint3 => 'Дані зберігаються на вашому пристрої в зашифрованому вигляді.';
+  String get welcomePoint3 =>
+      'Дані зберігаються на вашому пристрої в зашифрованому вигляді.';
 
   @override
   String get welcomeStart => 'Почати пошук';
@@ -101,7 +105,8 @@ class AppLocalizationsUk extends AppLocalizations {
   String get searchPlaceHint => 'Місто, країна або код, наприклад KRK';
 
   @override
-  String get noPlacesFound => 'Нічого не знайдено. Перевірте назву або введіть код аеропорту.';
+  String get noPlacesFound =>
+      'Нічого не знайдено. Перевірте назву або введіть код аеропорту.';
 
   @override
   String get noFlightsUkraine => 'Цивільні рейси зараз не виконуються';
@@ -234,7 +239,7 @@ class AppLocalizationsUk extends AppLocalizations {
 
   @override
   String get noResultsBody =>
-      'Це не означає, що рейсів немає: просто їх давно ніхто не шукав. Перевірте на сайті або створіть відстеження, і ми повідомимо, щойно ціна з\'явиться.';
+      'Це не означає, що рейсів немає: просто їх давно ніхто не шукав. Перевірте на сайті або створіть відстеження, і програма щодня шукатиме ціну сама.';
 
   @override
   String get openAviasales => 'Відкрити на Aviasales';
@@ -286,7 +291,7 @@ class AppLocalizationsUk extends AppLocalizations {
   }
 
   @override
-  String get foundWithin => 'Знайдено за останні 48 год';
+  String get foundWithin => 'Знайдено за останні 7 днів';
 
   @override
   String enteredAgo(String ago) {
@@ -362,7 +367,8 @@ class AppLocalizationsUk extends AppLocalizations {
   }
 
   @override
-  String get priceDisclaimer => 'Остаточну ціну показує сайт продавця: вона могла змінитися.';
+  String get priceDisclaimer =>
+      'Остаточну ціну показує сайт продавця: вона могла змінитися.';
 
   @override
   String get issueSamePlace => 'Виберіть різні міста';
@@ -380,10 +386,12 @@ class AppLocalizationsUk extends AppLocalizations {
   String get issueReturnBefore => 'Повернення має бути не раніше вильоту';
 
   @override
-  String get issueTooManyDates => 'Забагато комбінацій дат (понад 31). Зменште гнучкість.';
+  String get issueTooManyDates =>
+      'Забагато комбінацій дат (понад 31). Зменште гнучкість.';
 
   @override
-  String get issuePassengers => 'Не більше 5 пасажирів, немовлят не більше, ніж дорослих';
+  String get issuePassengers =>
+      'Не більше 5 пасажирів, немовлят не більше, ніж дорослих';
 
   @override
   String get issueChoosePlaces => 'Вкажіть, звідки й куди летите';
@@ -397,17 +405,20 @@ class AppLocalizationsUk extends AppLocalizations {
   }
 
   @override
-  String get errorOffline => 'Немає зв\'язку з джерелом цін. Перевірте інтернет.';
+  String get errorOffline =>
+      'Немає зв\'язку з джерелом цін. Перевірте інтернет.';
 
   @override
-  String get errorSourceBusy => 'Джерело цін просить зачекати. Спробуйте трохи пізніше.';
+  String get errorSourceBusy =>
+      'Джерело цін просить зачекати. Спробуйте трохи пізніше.';
 
   @override
   String get errorSourceOff =>
       'Джерело цін ще не налаштоване. Можна стежити вручну: відкрийте сайт продавця й впишіть ціну.';
 
   @override
-  String get errorCabin => 'Для цього класу немає автоматичного джерела. Ціни можна вписувати вручну.';
+  String get errorCabin =>
+      'Для цього класу немає автоматичного джерела. Ціни можна вписувати вручну.';
 
   @override
   String get errorGeneric => 'Не вдалося отримати ціни. Спробуйте ще раз.';
@@ -416,7 +427,8 @@ class AppLocalizationsUk extends AppLocalizations {
   String get watchesEmptyTitle => 'Ще немає відстежень';
 
   @override
-  String get watchesEmptyBody => 'Знайдіть маршрут і натисніть «Стежити за ціною». Перевірятимемо його щодня.';
+  String get watchesEmptyBody =>
+      'Знайдіть маршрут і натисніть «Стежити за ціною». Перевірятимемо його щодня.';
 
   @override
   String watchesLimit(int active, int max) {
@@ -474,7 +486,8 @@ class AppLocalizationsUk extends AppLocalizations {
   String get deleteWatch => 'Видалити відстеження';
 
   @override
-  String get deleteWatchConfirm => 'Відстеження та історія цін буде видалено назавжди.';
+  String get deleteWatchConfirm =>
+      'Відстеження та історія цін буде видалено назавжди.';
 
   @override
   String watchCreated(String route) {
@@ -482,7 +495,8 @@ class AppLocalizationsUk extends AppLocalizations {
   }
 
   @override
-  String get watchLimitReached => 'Можна мати до 5 активних відстежень. Призупиніть або видаліть одне.';
+  String get watchLimitReached =>
+      'Можна мати до 5 активних відстежень. Призупиніть або видаліть одне.';
 
   @override
   String get watchSettings => 'Коли сповіщати';
@@ -491,7 +505,8 @@ class AppLocalizationsUk extends AppLocalizations {
   String get maxPrice => 'Терміново, якщо не дорожче';
 
   @override
-  String get maxPriceHint => 'Загальна сума за всіх пасажирів. Порожньо: вимкнено.';
+  String get maxPriceHint =>
+      'Загальна сума за всіх пасажирів. Порожньо: вимкнено.';
 
   @override
   String get maxPriceInvalid => 'Введіть суму, наприклад 4500 або 120,50';
@@ -508,7 +523,8 @@ class AppLocalizationsUk extends AppLocalizations {
   String get alternativeDates => 'Підказувати дешевші дати ±1 день';
 
   @override
-  String get alternativeDatesHint => 'Лише для поїздок туди й назад із заданою межею ціни';
+  String get alternativeDatesHint =>
+      'Лише для поїздок туди й назад із заданою межею ціни';
 
   @override
   String get priceHistory => 'Історія ціни';
@@ -546,7 +562,8 @@ class AppLocalizationsUk extends AppLocalizations {
   String get manualPriceTitle => 'Яку ціну ви побачили?';
 
   @override
-  String get manualPriceHint => 'Загальна сума за всіх пасажирів на сайті продавця';
+  String get manualPriceHint =>
+      'Загальна сума за всіх пасажирів на сайті продавця';
 
   @override
   String get manualSeller => 'Де побачили';
@@ -571,7 +588,8 @@ class AppLocalizationsUk extends AppLocalizations {
   String get alertsEmptyTitle => 'Сповіщень ще не було';
 
   @override
-  String get alertsEmptyBody => 'Тут з\'являться зниження цін і термінові сигнали.';
+  String get alertsEmptyBody =>
+      'Тут з\'являться зниження цін і термінові сигнали.';
 
   @override
   String get alertUrgent => 'Ціна у вашій межі';
@@ -633,7 +651,8 @@ class AppLocalizationsUk extends AppLocalizations {
   String get channelSystem => 'Сповіщення на пристрої';
 
   @override
-  String get channelSystemHint => 'Працюють, коли програма запущена (на Windows може бути у треї)';
+  String get channelSystemHint =>
+      'Працюють, коли програма запущена (на Windows може бути у треї)';
 
   @override
   String get channelTelegram => 'Telegram';
@@ -642,10 +661,11 @@ class AppLocalizationsUk extends AppLocalizations {
   String get channelEmail => 'Пошта';
 
   @override
-  String get channelEmailHint => 'Недоступно в безкоштовній версії: для листів потрібен власний домен';
+  String get channelEmailHint =>
+      'Недоступно в безкоштовній версії: для листів потрібен власний домен';
 
   @override
-  String get telegramSoon => 'Потрібен вхід в акаунт і підключений бот';
+  String get telegramSoon => 'Увійдіть в акаунт, щоб підключити';
 
   @override
   String get telegramConnect => 'Підключити';
@@ -657,7 +677,8 @@ class AppLocalizationsUk extends AppLocalizations {
   String get telegramConnected => 'Підключено';
 
   @override
-  String get telegramStep1 => 'Відкрийте бота й натисніть Start. Він надішле 6-значний код.';
+  String get telegramStep1 =>
+      'Відкрийте бота й натисніть Start. Він надішле 6-значний код.';
 
   @override
   String get telegramOpenBot => 'Відкрити бота';
@@ -680,13 +701,15 @@ class AppLocalizationsUk extends AppLocalizations {
   String get testNotification => 'Надіслати пробне сповіщення';
 
   @override
-  String get testNotificationBody => 'Сповіщення працюють. Так виглядатиме сигнал про ціну.';
+  String get testNotificationBody =>
+      'Сповіщення працюють. Так виглядатиме сигнал про ціну.';
 
   @override
   String get testSent => 'Пробне сповіщення надіслано';
 
   @override
-  String get notificationsBlocked => 'Дозвольте сповіщення в налаштуваннях системи';
+  String get notificationsBlocked =>
+      'Дозвольте сповіщення в налаштуваннях системи';
 
   @override
   String get quietHours => 'Тихі години';
@@ -732,10 +755,12 @@ class AppLocalizationsUk extends AppLocalizations {
   String get monitorNever => 'Перевірок ще не було';
 
   @override
-  String get monitorWindowsHint => 'Поки ПК увімкнений і програма працює у фоні';
+  String get monitorWindowsHint =>
+      'Поки ПК увімкнений і програма працює у фоні';
 
   @override
-  String get monitorAndroidHint => 'Android сам обирає час і може відкладати перевірку, щоб берегти батарею';
+  String get monitorAndroidHint =>
+      'Android сам обирає час і може відкладати перевірку, щоб берегти батарею';
 
   @override
   String get runInTray => 'Працювати у фоні після закриття вікна';
@@ -747,7 +772,8 @@ class AppLocalizationsUk extends AppLocalizations {
   String get sourcesTitle => 'Джерела цін';
 
   @override
-  String get sourceAviasales => 'Aviasales: ціни, які знайшли користувачі за 48 год';
+  String get sourceAviasales =>
+      'Aviasales: ціни, які знайшли його користувачі за 7 днів';
 
   @override
   String get sourceOk => 'Працює';
@@ -768,7 +794,8 @@ class AppLocalizationsUk extends AppLocalizations {
   String get accountTitle => 'Акаунт';
 
   @override
-  String get accountGuest => 'Ви в гостьовому режимі. Дані лише на цьому пристрої.';
+  String get accountGuest =>
+      'Ви в гостьовому режимі. Дані лише на цьому пристрої.';
 
   @override
   String accountSignedIn(String email) {
@@ -797,13 +824,15 @@ class AppLocalizationsUk extends AppLocalizations {
   String get passwordHint => 'Щонайменше 10 символів';
 
   @override
-  String get signInFailed => 'Не вдалося увійти. Перевірте дані й спробуйте ще раз.';
+  String get signInFailed =>
+      'Не вдалося увійти. Перевірте дані й спробуйте ще раз.';
 
   @override
   String get signInCancelled => 'Вхід скасовано';
 
   @override
-  String get confirmEmailSent => 'Перевірте пошту й підтвердьте адресу, а тоді увійдіть.';
+  String get confirmEmailSent =>
+      'Перевірте пошту й підтвердьте адресу, а тоді увійдіть.';
 
   @override
   String get invalidEmail => 'Введіть правильну адресу';
@@ -842,7 +871,8 @@ class AppLocalizationsUk extends AppLocalizations {
   String get syncNever => 'Ще не синхронізовано';
 
   @override
-  String get syncFailed => 'Немає зв\'язку з хмарою. Дані на пристрої збережено.';
+  String get syncFailed =>
+      'Немає зв\'язку з хмарою. Дані на пристрої збережено.';
 
   @override
   String get syncNow => 'Синхронізувати';
@@ -866,7 +896,8 @@ class AppLocalizationsUk extends AppLocalizations {
   }
 
   @override
-  String get exportHint => 'Файл JSON без шифрування з вашими відстеженнями та історією';
+  String get exportHint =>
+      'Файл JSON без шифрування з вашими відстеженнями та історією';
 
   @override
   String get exportFailed => 'Не вдалося зберегти файл';
@@ -875,7 +906,8 @@ class AppLocalizationsUk extends AppLocalizations {
   String get clearData => 'Видалити всі дані на пристрої';
 
   @override
-  String get clearDataConfirm => 'Усі відстеження, історію та сповіщення цього профілю буде видалено.';
+  String get clearDataConfirm =>
+      'Усі відстеження, історію та сповіщення цього профілю буде видалено.';
 
   @override
   String get aboutTitle => 'Про програму';
@@ -893,7 +925,7 @@ class AppLocalizationsUk extends AppLocalizations {
 
   @override
   String get privacyBody =>
-      'На пристрої: маршрути, дати, кількість і вік пасажирів, ціни. База зашифрована. Імен, паспортів і платіжних даних ми не збираємо.\n\nДля пошуку на наш сервер ідуть лише коди аеропортів, дати й валюта. Щоб обмежити зловживання, сервер зберігає знеособлений відбиток IP-адреси до 2 днів.\n\nЯкщо ви увійшли в акаунт, у хмару (Supabase, ЄС) копіюються пошта, відстеження та історія за 15 днів. Їх можна видалити в налаштуваннях.';
+      'На пристрої: маршрути, дати, кількість і вік пасажирів, ціни. База зашифрована. Імен, паспортів і платіжних даних ми не збираємо.\n\nДля пошуку на наш сервер ідуть лише коди аеропортів, місяць поїздки й валюта. Щоб обмежити зловживання, сервер зберігає знеособлений відбиток IP-адреси до 2 днів.\n\nЯкщо ви увійшли в акаунт, у хмару (Supabase, ЄС) копіюються пошта, відстеження та історія за 15 днів. Їх можна видалити в налаштуваннях.';
 
   @override
   String get licenses => 'Ліцензії';
@@ -909,4 +941,27 @@ class AppLocalizationsUk extends AppLocalizations {
 
   @override
   String get trayExit => 'Вийти';
+
+  @override
+  String get airlineUnknown => 'Авіакомпанію покаже Aviasales';
+
+  @override
+  String get timeOnSite => 'час вильоту на сайті';
+
+  @override
+  String soldBy(String seller) {
+    return 'продає $seller';
+  }
+
+  @override
+  String get splitTicket => 'Два окремі квитки';
+
+  @override
+  String get splitTicketNote =>
+      'Сума двох квитків у один бік. Вони купуються окремо, тож зміна одного рейсу не змінює інший.';
+
+  @override
+  String allAirports(String codes) {
+    return 'Усі аеропорти: $codes';
+  }
 }

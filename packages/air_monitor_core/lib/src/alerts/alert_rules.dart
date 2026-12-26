@@ -196,7 +196,7 @@ final class AlertEvaluator {
       return AlertEvaluation(suppressed: suppressed);
     }
     final status =
-        (freshness ?? FreshnessPolicy.forNature(fare.nature)).classify(observedAt: fare.observedAt, now: now);
+        (freshness ?? FreshnessPolicy.forAlert(fare.nature)).classify(observedAt: fare.observedAt, now: now);
     if (status != FreshnessStatus.current && status != FreshnessStatus.recent) {
       suppressAll(SuppressionReason.notFresh);
       return AlertEvaluation(suppressed: suppressed);

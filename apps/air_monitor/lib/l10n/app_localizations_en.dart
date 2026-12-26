@@ -35,10 +35,12 @@ class AppLocalizationsEn extends AppLocalizations {
       'The encryption key for local data was not found, so saved watches cannot be read. Nothing has been deleted.';
 
   @override
-  String get storageCannotOpen => 'Local data could not be opened securely. Nothing has been deleted.';
+  String get storageCannotOpen =>
+      'Local data could not be opened securely. Nothing has been deleted.';
 
   @override
-  String get storageUnavailable => 'Local storage is unavailable right now. Nothing has been deleted.';
+  String get storageUnavailable =>
+      'Local storage is unavailable right now. Nothing has been deleted.';
 
   @override
   String get storageReset => 'Start with empty data';
@@ -72,10 +74,12 @@ class AppLocalizationsEn extends AppLocalizations {
   String get welcomeTitle => 'Watch airfare prices';
 
   @override
-  String get welcomeTagline => 'Air Monitor checks prices every day and tells you when they drop.';
+  String get welcomeTagline =>
+      'Air Monitor checks prices every day and tells you when they drop.';
 
   @override
-  String get welcomePoint1 => 'Prices are real: found on Aviasales in the last 48 hours. Each one shows when.';
+  String get welcomePoint1 =>
+      'Prices are real: found on Aviasales in the last 7 days. Each one shows when.';
 
   @override
   String get welcomePoint2 =>
@@ -100,7 +104,8 @@ class AppLocalizationsEn extends AppLocalizations {
   String get searchPlaceHint => 'City, country or code, e.g. KRK';
 
   @override
-  String get noPlacesFound => 'Nothing found. Check the name or enter the airport code.';
+  String get noPlacesFound =>
+      'Nothing found. Check the name or enter the airport code.';
 
   @override
   String get noFlightsUkraine => 'No civil flights at present';
@@ -168,7 +173,12 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String passengerCount(int count) {
-    String _temp0 = intl.Intl.pluralLogic(count, locale: localeName, other: '$count passengers', one: '1 passenger');
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count passengers',
+      one: '1 passenger',
+    );
     return '$_temp0';
   }
 
@@ -197,7 +207,8 @@ class AppLocalizationsEn extends AppLocalizations {
   String get searchEmptyTitle => 'Where to?';
 
   @override
-  String get searchEmptyBody => 'Choose a route and dates. We show prices found in the last two days and where to buy.';
+  String get searchEmptyBody =>
+      'Choose a route and dates. We show prices found in the last two days and where to buy.';
 
   @override
   String searchProgress(int done, int total) {
@@ -221,7 +232,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get noResultsBody =>
-      'This does not mean there are no flights, only that nobody searched for them lately. Check on the site, or create a watch and we will tell you when a price appears.';
+      'This does not mean there are no flights, only that nobody searched for them lately. Check on the site, or create a watch and the app will look for a price every day.';
 
   @override
   String get openAviasales => 'Open on Aviasales';
@@ -251,7 +262,12 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String stops(int count) {
-    String _temp0 = intl.Intl.pluralLogic(count, locale: localeName, other: '$count stops', one: '1 stop');
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count stops',
+      one: '1 stop',
+    );
     return '$_temp0';
   }
 
@@ -266,7 +282,7 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get foundWithin => 'Found within the last 48 h';
+  String get foundWithin => 'Found within the last 7 days';
 
   @override
   String enteredAgo(String ago) {
@@ -278,19 +294,34 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String agoMinutes(int count) {
-    String _temp0 = intl.Intl.pluralLogic(count, locale: localeName, other: '$count minutes ago', one: '1 minute ago');
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count minutes ago',
+      one: '1 minute ago',
+    );
     return '$_temp0';
   }
 
   @override
   String agoHours(int count) {
-    String _temp0 = intl.Intl.pluralLogic(count, locale: localeName, other: '$count hours ago', one: '1 hour ago');
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count hours ago',
+      one: '1 hour ago',
+    );
     return '$_temp0';
   }
 
   @override
   String agoDays(int count) {
-    String _temp0 = intl.Intl.pluralLogic(count, locale: localeName, other: '$count days ago', one: '1 day ago');
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count days ago',
+      one: '1 day ago',
+    );
     return '$_temp0';
   }
 
@@ -299,7 +330,12 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String groupEstimate(int count) {
-    String _temp0 = intl.Intl.pluralLogic(count, locale: localeName, other: '$count passengers', one: '1 passenger');
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count passengers',
+      one: '1 passenger',
+    );
     return 'Estimate for $_temp0: the source only gives the price of one ticket';
   }
 
@@ -314,7 +350,8 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get priceDisclaimer => 'The seller\'s site shows the final price; it may have changed.';
+  String get priceDisclaimer =>
+      'The seller\'s site shows the final price; it may have changed.';
 
   @override
   String get issueSamePlace => 'Choose two different places';
@@ -332,10 +369,12 @@ class AppLocalizationsEn extends AppLocalizations {
   String get issueReturnBefore => 'The return must not be before departure';
 
   @override
-  String get issueTooManyDates => 'Too many date combinations (over 31). Reduce the flexibility.';
+  String get issueTooManyDates =>
+      'Too many date combinations (over 31). Reduce the flexibility.';
 
   @override
-  String get issuePassengers => 'Up to 5 passengers, and no more infants than adults';
+  String get issuePassengers =>
+      'Up to 5 passengers, and no more infants than adults';
 
   @override
   String get issueChoosePlaces => 'Choose where you fly from and to';
@@ -349,17 +388,20 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get errorOffline => 'Cannot reach the price source. Check your connection.';
+  String get errorOffline =>
+      'Cannot reach the price source. Check your connection.';
 
   @override
-  String get errorSourceBusy => 'The price source asks us to wait. Try again a little later.';
+  String get errorSourceBusy =>
+      'The price source asks us to wait. Try again a little later.';
 
   @override
   String get errorSourceOff =>
       'The price source is not set up yet. You can track manually: open the seller\'s site and enter the price.';
 
   @override
-  String get errorCabin => 'There is no automatic source for this cabin. You can enter prices by hand.';
+  String get errorCabin =>
+      'There is no automatic source for this cabin. You can enter prices by hand.';
 
   @override
   String get errorGeneric => 'Could not get prices. Try again.';
@@ -368,7 +410,8 @@ class AppLocalizationsEn extends AppLocalizations {
   String get watchesEmptyTitle => 'No watches yet';
 
   @override
-  String get watchesEmptyBody => 'Find a route and choose \"Watch this price\". We will check it every day.';
+  String get watchesEmptyBody =>
+      'Find a route and choose \"Watch this price\". We will check it every day.';
 
   @override
   String watchesLimit(int active, int max) {
@@ -426,7 +469,8 @@ class AppLocalizationsEn extends AppLocalizations {
   String get deleteWatch => 'Delete watch';
 
   @override
-  String get deleteWatchConfirm => 'The watch and its price history will be deleted for good.';
+  String get deleteWatchConfirm =>
+      'The watch and its price history will be deleted for good.';
 
   @override
   String watchCreated(String route) {
@@ -434,7 +478,8 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get watchLimitReached => 'You can have up to 5 active watches. Pause or delete one.';
+  String get watchLimitReached =>
+      'You can have up to 5 active watches. Pause or delete one.';
 
   @override
   String get watchSettings => 'When to alert';
@@ -443,7 +488,8 @@ class AppLocalizationsEn extends AppLocalizations {
   String get maxPrice => 'Urgent alert at or below';
 
   @override
-  String get maxPriceHint => 'Total for all passengers. Leave empty to turn off.';
+  String get maxPriceHint =>
+      'Total for all passengers. Leave empty to turn off.';
 
   @override
   String get maxPriceInvalid => 'Enter an amount such as 4500 or 120.50';
@@ -498,7 +544,8 @@ class AppLocalizationsEn extends AppLocalizations {
   String get manualPriceTitle => 'What price did you see?';
 
   @override
-  String get manualPriceHint => 'Total for all passengers on the seller\'s site';
+  String get manualPriceHint =>
+      'Total for all passengers on the seller\'s site';
 
   @override
   String get manualSeller => 'Where you saw it';
@@ -523,7 +570,8 @@ class AppLocalizationsEn extends AppLocalizations {
   String get alertsEmptyTitle => 'No alerts yet';
 
   @override
-  String get alertsEmptyBody => 'Price drops and urgent alerts will show up here.';
+  String get alertsEmptyBody =>
+      'Price drops and urgent alerts will show up here.';
 
   @override
   String get alertUrgent => 'Price within your limit';
@@ -583,7 +631,8 @@ class AppLocalizationsEn extends AppLocalizations {
   String get channelSystem => 'Device notifications';
 
   @override
-  String get channelSystemHint => 'Work while the app is running (on Windows it can sit in the tray)';
+  String get channelSystemHint =>
+      'Work while the app is running (on Windows it can sit in the tray)';
 
   @override
   String get channelTelegram => 'Telegram';
@@ -592,10 +641,11 @@ class AppLocalizationsEn extends AppLocalizations {
   String get channelEmail => 'Email';
 
   @override
-  String get channelEmailHint => 'Not available in the free version: sending mail needs an own domain';
+  String get channelEmailHint =>
+      'Not available in the free version: sending mail needs an own domain';
 
   @override
-  String get telegramSoon => 'Needs an account and a connected bot';
+  String get telegramSoon => 'Sign in to connect';
 
   @override
   String get telegramConnect => 'Connect';
@@ -607,7 +657,8 @@ class AppLocalizationsEn extends AppLocalizations {
   String get telegramConnected => 'Connected';
 
   @override
-  String get telegramStep1 => 'Open the bot and press Start. It sends a 6-digit code.';
+  String get telegramStep1 =>
+      'Open the bot and press Start. It sends a 6-digit code.';
 
   @override
   String get telegramOpenBot => 'Open the bot';
@@ -630,13 +681,15 @@ class AppLocalizationsEn extends AppLocalizations {
   String get testNotification => 'Send a test notification';
 
   @override
-  String get testNotificationBody => 'Notifications work. This is how a price alert will look.';
+  String get testNotificationBody =>
+      'Notifications work. This is how a price alert will look.';
 
   @override
   String get testSent => 'Test notification sent';
 
   @override
-  String get notificationsBlocked => 'Allow notifications in the system settings';
+  String get notificationsBlocked =>
+      'Allow notifications in the system settings';
 
   @override
   String get quietHours => 'Quiet hours';
@@ -682,10 +735,12 @@ class AppLocalizationsEn extends AppLocalizations {
   String get monitorNever => 'No checks yet';
 
   @override
-  String get monitorWindowsHint => 'While the PC is on and the app runs in the background';
+  String get monitorWindowsHint =>
+      'While the PC is on and the app runs in the background';
 
   @override
-  String get monitorAndroidHint => 'Android picks the time and may delay checks to save battery';
+  String get monitorAndroidHint =>
+      'Android picks the time and may delay checks to save battery';
 
   @override
   String get runInTray => 'Keep running after the window is closed';
@@ -697,7 +752,8 @@ class AppLocalizationsEn extends AppLocalizations {
   String get sourcesTitle => 'Price sources';
 
   @override
-  String get sourceAviasales => 'Aviasales: prices found by its users in 48 h';
+  String get sourceAviasales =>
+      'Aviasales: prices found by its users in the last 7 days';
 
   @override
   String get sourceOk => 'Working';
@@ -718,7 +774,8 @@ class AppLocalizationsEn extends AppLocalizations {
   String get accountTitle => 'Account';
 
   @override
-  String get accountGuest => 'You are in guest mode. Data stays on this device.';
+  String get accountGuest =>
+      'You are in guest mode. Data stays on this device.';
 
   @override
   String accountSignedIn(String email) {
@@ -747,13 +804,15 @@ class AppLocalizationsEn extends AppLocalizations {
   String get passwordHint => 'At least 10 characters';
 
   @override
-  String get signInFailed => 'Could not sign in. Check your details and try again.';
+  String get signInFailed =>
+      'Could not sign in. Check your details and try again.';
 
   @override
   String get signInCancelled => 'Sign-in cancelled';
 
   @override
-  String get confirmEmailSent => 'Check your inbox, confirm the address, then sign in.';
+  String get confirmEmailSent =>
+      'Check your inbox, confirm the address, then sign in.';
 
   @override
   String get invalidEmail => 'Enter a valid address';
@@ -763,7 +822,12 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String moveGuestBody(int count) {
-    String _temp0 = intl.Intl.pluralLogic(count, locale: localeName, other: '$count watches', one: '1 watch');
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count watches',
+      one: '1 watch',
+    );
     return '$_temp0 from this device will sync with your other devices.';
   }
 
@@ -785,7 +849,8 @@ class AppLocalizationsEn extends AppLocalizations {
   String get syncNever => 'Not synced yet';
 
   @override
-  String get syncFailed => 'The cloud is unreachable. Data on this device is safe.';
+  String get syncFailed =>
+      'The cloud is unreachable. Data on this device is safe.';
 
   @override
   String get syncNow => 'Sync now';
@@ -809,7 +874,8 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get exportHint => 'An unencrypted JSON file with your watches and history';
+  String get exportHint =>
+      'An unencrypted JSON file with your watches and history';
 
   @override
   String get exportFailed => 'Could not save the file';
@@ -818,13 +884,15 @@ class AppLocalizationsEn extends AppLocalizations {
   String get clearData => 'Delete all data on this device';
 
   @override
-  String get clearDataConfirm => 'All watches, history and alerts of this profile will be deleted.';
+  String get clearDataConfirm =>
+      'All watches, history and alerts of this profile will be deleted.';
 
   @override
   String get aboutTitle => 'About';
 
   @override
-  String get aboutBody => 'Air Monitor only shows prices and opens sellers\' sites. You buy and pay there.';
+  String get aboutBody =>
+      'Air Monitor only shows prices and opens sellers\' sites. You buy and pay there.';
 
   @override
   String get aboutData =>
@@ -835,7 +903,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get privacyBody =>
-      'On this device: routes, dates, number and ages of passengers, prices. The database is encrypted. We never collect names, passports or payment data.\n\nSearches send only airport codes, dates and currency to our server. To limit abuse, the server keeps an anonymised fingerprint of the IP address for up to 2 days.\n\nIf you sign in, your email, watches and 15 days of history are copied to the cloud (Supabase, EU). You can delete them in Settings.';
+      'On this device: routes, dates, number and ages of passengers, prices. The database is encrypted. We never collect names, passports or payment data.\n\nSearches send only airport codes, the travel month and currency to our server. To limit abuse, the server keeps an anonymised fingerprint of the IP address for up to 2 days.\n\nIf you sign in, your email, watches and 15 days of history are copied to the cloud (Supabase, EU). You can delete them in Settings.';
 
   @override
   String get licenses => 'Licences';
@@ -851,4 +919,27 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get trayExit => 'Exit';
+
+  @override
+  String get airlineUnknown => 'Airline shown on Aviasales';
+
+  @override
+  String get timeOnSite => 'departure time on the site';
+
+  @override
+  String soldBy(String seller) {
+    return 'sold by $seller';
+  }
+
+  @override
+  String get splitTicket => 'Two separate tickets';
+
+  @override
+  String get splitTicketNote =>
+      'The sum of two one-way tickets. They are bought separately, so a change to one flight does not affect the other.';
+
+  @override
+  String allAirports(String codes) {
+    return 'All airports: $codes';
+  }
 }

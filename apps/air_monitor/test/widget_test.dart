@@ -164,6 +164,34 @@ void main() {
     }
   });
 
+  testWidgets('a round trip to a whole city shows two separate tickets with their age', (tester) async {
+    final app = (await tester.runAsync(() => createTestApp(prices: true)))!;
+    await tester.showApp(app);
+    await tester.choosePlace('from', 'Краків', 'KRK');
+    await tester.choosePlace('to', 'Лондон', 'LON');
+    await tester.tap(find.text('Туди й назад'));
+    await tester.settle();
+    await tester.tap(find.byKey(const Key('depart')));
+    await tester.settle();
+    await tester.tap(find.text('25').last);
+    await tester.tap(find.text('OK'));
+    await tester.settle();
+    await tester.tap(find.byKey(const Key('return')));
+    await tester.settle();
+    await tester.tap(find.text('31').last);
+    await tester.tap(find.text('OK'));
+    await tester.settle();
+    await tester.ensureVisible(find.byKey(const Key('search')));
+    await tester.tap(find.byKey(const Key('search')));
+    await tester.settle();
+    expect(find.text('1\u00A0860\u00A0₴'), findsOneWidget);
+    expect(find.text('Два окремі квитки'), findsOneWidget);
+    expect(find.text('Знайдено 5 годин тому'), findsOneWidget);
+    expect(find.text('Краків → Лондон'), findsWidgets);
+    expect(find.textContaining('YY'), findsNothing);
+    await tester.close(app);
+  });
+
   test('sign-in receiver takes one code from the callback path only', () async {
     HttpOverrides.global = null; // the test binding fakes HTTP by default
     final receiver = await LoopbackReceiver.bind(port: 0);

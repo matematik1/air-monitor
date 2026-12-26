@@ -62,7 +62,8 @@ import 'app_localizations_uk.dart';
 /// be consistent with the languages listed in the AppLocalizations.supportedLocales
 /// property.
 abstract class AppLocalizations {
-  AppLocalizations(String locale) : localeName = intl.Intl.canonicalizedLocale(locale.toString());
+  AppLocalizations(String locale)
+    : localeName = intl.Intl.canonicalizedLocale(locale.toString());
 
   final String localeName;
 
@@ -70,7 +71,8 @@ abstract class AppLocalizations {
     return Localizations.of<AppLocalizations>(context, AppLocalizations)!;
   }
 
-  static const LocalizationsDelegate<AppLocalizations> delegate = _AppLocalizationsDelegate();
+  static const LocalizationsDelegate<AppLocalizations> delegate =
+      _AppLocalizationsDelegate();
 
   /// A list of this localizations delegate along with the default localizations
   /// delegates.
@@ -82,15 +84,19 @@ abstract class AppLocalizations {
   /// Additional delegates can be added by appending to this list in
   /// MaterialApp. This list does not have to be used at all if a custom list
   /// of delegates is preferred or required.
-  static const List<LocalizationsDelegate<dynamic>> localizationsDelegates = <LocalizationsDelegate<dynamic>>[
-    delegate,
-    GlobalMaterialLocalizations.delegate,
-    GlobalCupertinoLocalizations.delegate,
-    GlobalWidgetsLocalizations.delegate,
-  ];
+  static const List<LocalizationsDelegate<dynamic>> localizationsDelegates =
+      <LocalizationsDelegate<dynamic>>[
+        delegate,
+        GlobalMaterialLocalizations.delegate,
+        GlobalCupertinoLocalizations.delegate,
+        GlobalWidgetsLocalizations.delegate,
+      ];
 
   /// A list of this localizations delegate's supported locales.
-  static const List<Locale> supportedLocales = <Locale>[Locale('en'), Locale('uk')];
+  static const List<Locale> supportedLocales = <Locale>[
+    Locale('en'),
+    Locale('uk'),
+  ];
 
   /// No description provided for @appTitle.
   ///
@@ -221,7 +227,7 @@ abstract class AppLocalizations {
   /// No description provided for @welcomePoint1.
   ///
   /// In en, this message translates to:
-  /// **'Prices are real: found on Aviasales in the last 48 hours. Each one shows when.'**
+  /// **'Prices are real: found on Aviasales in the last 7 days. Each one shows when.'**
   String get welcomePoint1;
 
   /// No description provided for @welcomePoint2.
@@ -455,7 +461,7 @@ abstract class AppLocalizations {
   /// No description provided for @noResultsBody.
   ///
   /// In en, this message translates to:
-  /// **'This does not mean there are no flights, only that nobody searched for them lately. Check on the site, or create a watch and we will tell you when a price appears.'**
+  /// **'This does not mean there are no flights, only that nobody searched for them lately. Check on the site, or create a watch and the app will look for a price every day.'**
   String get noResultsBody;
 
   /// No description provided for @openAviasales.
@@ -527,7 +533,7 @@ abstract class AppLocalizations {
   /// No description provided for @foundWithin.
   ///
   /// In en, this message translates to:
-  /// **'Found within the last 48 h'**
+  /// **'Found within the last 7 days'**
   String get foundWithin;
 
   /// No description provided for @enteredAgo.
@@ -1079,7 +1085,7 @@ abstract class AppLocalizations {
   /// No description provided for @telegramSoon.
   ///
   /// In en, this message translates to:
-  /// **'Needs an account and a connected bot'**
+  /// **'Sign in to connect'**
   String get telegramSoon;
 
   /// No description provided for @telegramConnect.
@@ -1271,7 +1277,7 @@ abstract class AppLocalizations {
   /// No description provided for @sourceAviasales.
   ///
   /// In en, this message translates to:
-  /// **'Aviasales: prices found by its users in 48 h'**
+  /// **'Aviasales: prices found by its users in the last 7 days'**
   String get sourceAviasales;
 
   /// No description provided for @sourceOk.
@@ -1523,7 +1529,7 @@ abstract class AppLocalizations {
   /// No description provided for @privacyBody.
   ///
   /// In en, this message translates to:
-  /// **'On this device: routes, dates, number and ages of passengers, prices. The database is encrypted. We never collect names, passports or payment data.\n\nSearches send only airport codes, dates and currency to our server. To limit abuse, the server keeps an anonymised fingerprint of the IP address for up to 2 days.\n\nIf you sign in, your email, watches and 15 days of history are copied to the cloud (Supabase, EU). You can delete them in Settings.'**
+  /// **'On this device: routes, dates, number and ages of passengers, prices. The database is encrypted. We never collect names, passports or payment data.\n\nSearches send only airport codes, the travel month and currency to our server. To limit abuse, the server keeps an anonymised fingerprint of the IP address for up to 2 days.\n\nIf you sign in, your email, watches and 15 days of history are copied to the cloud (Supabase, EU). You can delete them in Settings.'**
   String get privacyBody;
 
   /// No description provided for @licenses.
@@ -1555,9 +1561,46 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Exit'**
   String get trayExit;
+
+  /// No description provided for @airlineUnknown.
+  ///
+  /// In en, this message translates to:
+  /// **'Airline shown on Aviasales'**
+  String get airlineUnknown;
+
+  /// No description provided for @timeOnSite.
+  ///
+  /// In en, this message translates to:
+  /// **'departure time on the site'**
+  String get timeOnSite;
+
+  /// No description provided for @soldBy.
+  ///
+  /// In en, this message translates to:
+  /// **'sold by {seller}'**
+  String soldBy(String seller);
+
+  /// No description provided for @splitTicket.
+  ///
+  /// In en, this message translates to:
+  /// **'Two separate tickets'**
+  String get splitTicket;
+
+  /// No description provided for @splitTicketNote.
+  ///
+  /// In en, this message translates to:
+  /// **'The sum of two one-way tickets. They are bought separately, so a change to one flight does not affect the other.'**
+  String get splitTicketNote;
+
+  /// No description provided for @allAirports.
+  ///
+  /// In en, this message translates to:
+  /// **'All airports: {codes}'**
+  String allAirports(String codes);
 }
 
-class _AppLocalizationsDelegate extends LocalizationsDelegate<AppLocalizations> {
+class _AppLocalizationsDelegate
+    extends LocalizationsDelegate<AppLocalizations> {
   const _AppLocalizationsDelegate();
 
   @override
@@ -1566,7 +1609,8 @@ class _AppLocalizationsDelegate extends LocalizationsDelegate<AppLocalizations> 
   }
 
   @override
-  bool isSupported(Locale locale) => <String>['en', 'uk'].contains(locale.languageCode);
+  bool isSupported(Locale locale) =>
+      <String>['en', 'uk'].contains(locale.languageCode);
 
   @override
   bool shouldReload(_AppLocalizationsDelegate old) => false;

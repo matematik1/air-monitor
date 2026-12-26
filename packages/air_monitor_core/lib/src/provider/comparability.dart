@@ -10,8 +10,9 @@ import 'provider_descriptor.dart';
 /// currency never breaks history.
 ///
 /// For cached sources ([PriceGranularity.cheapestForDates]) the exact flight
-/// changes from check to check, so the itinerary part becomes the airports
-/// and the number of stops: "the cheapest direct fare on these dates".
+/// changes from check to check, so the itinerary part becomes the number of
+/// stops: "the cheapest direct fare on these dates". The searched places are
+/// already in the query part.
 abstract final class ComparabilityKey {
   static const String version = 'v1';
 
@@ -24,12 +25,11 @@ abstract final class ComparabilityKey {
         },
         'f:${offer.conditions.signature}',
         'c:${offer.price.total.currency.code}',
+        if (offer.isSplitTicket) 'split',
       ].join('|');
 
-  static String _stops(Itinerary itinerary) {
-    final out = itinerary.outbound;
-    final back = itinerary.inbound;
-    final outPart = '${out.origin}>${out.destination}:${out.stops}';
-    return back == null ? outPart : '$outPart/${back.origin}>${back.destination}:${back.stops}';
-  }
+  static String _stops(Itinerary itinerary) => [
+        itinerary.outbound.stops,
+        if (itinerary.inbound case final back?) back.stops,
+      ].join('/');
 }

@@ -27,10 +27,9 @@ Worker повертає **збережені спостереження**, а н
 | Параметр | Значення |
 | --- | --- |
 | `origin`, `destination` | Різні коди IATA, три великі літери |
-| `depart` | `YYYY-MM-DD`, від учора (UTC) до 366 днів наперед |
-| `return` | Необов'язковий. Не раніше `depart` і не пізніше ніж за 366 днів після нього. Без нього шукаються квитки в один бік |
-| `currency` | `eur` або `usd` |
-| `direct` | Необов'язковий. Лише `1`: тільки прямі рейси |
+| `depart` | Місяць `YYYY-MM`, від поточного до року наперед |
+| `return` | Необов'язковий місяць `YYYY-MM`, не раніше `depart`. Без нього шукаються квитки в один бік |
+| `currency` | `uah`, `eur` або `usd` |
 
 Невідомі та повторені параметри відхиляються.
 
@@ -40,9 +39,11 @@ Worker повертає **збережені спостереження**, а н
   "fetchedAt": "2026-12-26T10:15:00.000Z",
   "cached": false,
   "currency": "EUR",
-  "maxAgeHours": 48,
+  "maxAgeHours": 168,
   "fares": [
     {
+      "departDate": "2027-02-10",
+      "returnDate": null,
       "originAirport": "KRK",
       "destinationAirport": "STN",
       "price": "59.00",
@@ -56,11 +57,14 @@ Worker повертає **збережені спостереження**, а н
       "durationToMinutes": 150,
       "durationBackMinutes": null,
       "foundAt": "2026-12-26T06:00:00.000Z",
+      "seller": "Ryanair",
       "path": "/search/..."
     }
   ]
 }
 ```
+
+У відповіді всі відомі ціни місяця. Якщо відома лише найнижча ціна дня для міста, `originAirport`, `destinationAirport`, `airline`, `departureAt` і `path` дорівнюють `null`.
 
 `price` є точним десятковим рядком. `path` додається до адреси сайту Aviasales.
 

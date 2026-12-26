@@ -5,7 +5,7 @@ import { createHarness, SALT, ticket, TOKEN } from "./support";
 const harness = createHarness({ TRAVELPAYOUTS_TOKEN: TOKEN, RATE_LIMIT_SALT: SALT });
 const depart = new Date(Date.now() + 30 * 86_400_000).toISOString().slice(0, 10);
 const fares = (origin: string) =>
-  harness.fetch(`/v1/fares?origin=${origin}&destination=LON&depart=${depart}&currency=eur`);
+  harness.fetch(`/v1/fares?origin=${origin}&destination=LON&depart=${depart.slice(0, 7)}&currency=eur`);
 
 /** The harness passes the outbound requests of the Worker to this global. */
 function stubUpstream(respond: () => Response): Request[] {

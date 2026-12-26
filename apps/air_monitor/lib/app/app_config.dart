@@ -6,7 +6,10 @@ abstract final class AppConfig {
   static const bool allowDemo = bool.fromEnvironment('AIR_MONITOR_ALLOW_DEMO');
 
   /// Our price Worker (services/price-worker). Empty: no automatic source.
-  static const String pricesUrl = String.fromEnvironment('AIR_MONITOR_PRICES_URL');
+  static const String pricesUrl = String.fromEnvironment(
+    'AIR_MONITOR_PRICES_URL',
+    defaultValue: 'https://air-monitor-prices.air-monitor-app.workers.dev',
+  );
 
   /// Supabase project and its publishable key. Both are public by design;
   /// every table is protected by row level security.

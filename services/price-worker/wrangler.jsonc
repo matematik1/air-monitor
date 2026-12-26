@@ -8,7 +8,7 @@
   "workers_dev": true,
   "preview_urls": false,
   "triggers": { "crons": ["17 3 * * *"] },
-  "vars": { "UPSTREAM_DAILY_CAP": 5000 },
+  "vars": { "UPSTREAM_DAILY_CAP": 20000 },
   // Values are set with `wrangler secret put`, never here.
   "secrets": { "required": ["TRAVELPAYOUTS_TOKEN", "RATE_LIMIT_SALT"] },
   "d1_databases": [

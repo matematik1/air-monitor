@@ -36,6 +36,23 @@ void main() {
     expect(directory.search('zzzzzz'), isEmpty);
   });
 
+  test('cities with several airports can be searched as a whole', () {
+    final london = directory.searchPlaces('Лондон');
+    expect(london.first.code, 'LON');
+    expect(london.first.place.kind, PlaceKind.city);
+    expect(london.where((p) => p.isCity), hasLength(1));
+    expect(london.map((p) => p.code), containsAll(['LHR', 'LTN', 'STN']));
+    expect(directory.searchPlaces('lon').first.code, 'LON');
+    expect(directory.placeName(PlaceCode.city('LON'), 'uk'), 'Лондон');
+    expect(directory.placeName(PlaceCode.airport('KRK'), 'uk'), 'Краків');
+    expect(directory.searchPlaces('Краків').first.isCity, isFalse);
+    for (final area in MetroArea.all) {
+      for (final code in area.airports) {
+        expect(directory.byCode(code), isNotNull, reason: code);
+      }
+    }
+  });
+
   test('names fall back to English', () {
     const a = Airport(iata: 'XXX', countryCode: 'PL', rank: 2, cityEn: 'Town', cityUk: null, nameEn: 'Town Airport');
     expect(a.city('uk'), 'Town');

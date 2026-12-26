@@ -7,8 +7,8 @@ export const TOKEN = "FAKE-token-5f1d";
 export const SALT = "FAKE-salt-0123456789abcdef";
 export const CLIENT_IP = "203.0.113.7";
 export const START = Date.parse("2026-12-26T10:15:00Z");
-export const ONE_WAY = "origin=KRK&destination=LON&depart=2027-02-10&currency=eur";
-export const ROUND_TRIP = `${ONE_WAY}&return=2027-02-17`;
+export const ONE_WAY = "origin=KRK&destination=LON&depart=2027-02&currency=eur";
+export const ROUND_TRIP = `${ONE_WAY}&return=2027-02`;
 
 export type Json = Record<string, unknown>;
 
@@ -32,18 +32,34 @@ export function ticket(overrides: Json = {}): Json {
     duration: 150,
     duration_to: 150,
     duration_back: 0,
-    link: "/search/KRK1002LON1?t=FR",
+    gate: "Ryanair",
+    link: linkFoundAt("2026-12-26T06:00:00.000Z"),
     ...overrides,
   };
 }
 
-export function latest(overrides: Json = {}): Json {
+/** Link of a price found at `at`, in the format Aviasales uses. */
+export function linkFoundAt(at: string, searchDate = at.slice(0, 10)): string {
+  const hex = Date.parse(at).toString(16).padStart(12, "0");
+  const [y, m, d] = searchDate.split("-");
+  const id = `${hex.slice(0, 8)}-${hex.slice(8)}-8030-afa6-f8d2c5052c83`;
+  return `/search/KRK1002LON1?t=FR&search_date=${d}${m}${y}&expected_price_uuid=${id}&expected_price=59`;
+}
+
+/** One day of month-matrix. */
+export function day(overrides: Json = {}): Json {
   return {
     depart_date: "2027-02-10",
     return_date: "",
-    number_of_changes: 0,
-    value: 59,
-    found_at: "2026-12-26T09:00:00+03:00",
+    origin: "KRK",
+    destination: "LON",
+    gate: "Kiwi.com",
+    found_at: "2026-12-24T03:00:00Z",
+    trip_class: 0,
+    value: 45,
+    number_of_changes: 1,
+    duration: 400,
+    actual: true,
     ...overrides,
   };
 }
@@ -64,7 +80,7 @@ export class Scenario {
   readonly calls: UpstreamCall[] = [];
   now = START;
   prices: Responder = () => ok([ticket()]);
-  latest: Responder = () => ok([latest()]);
+  matrix: Responder = () => ok([]);
   env: Env;
   private readonly worker;
 
@@ -81,7 +97,7 @@ export class Scenario {
         this.calls.push(call);
         return call.url.pathname.endsWith("/prices_for_dates")
           ? await this.prices(call)
-          : await this.latest(call);
+          : await this.matrix(call);
       },
       ...overrides,
     });

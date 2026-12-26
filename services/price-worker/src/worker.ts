@@ -1,4 +1,4 @@
-import { searchFares } from "./aviasales";
+import { callsPerSearch, searchMonth } from "./aviasales";
 import { clientHash } from "./client-id";
 import {
   DAY_MS,
@@ -9,7 +9,6 @@ import {
   LEASE_POLL_MS,
   MAX_AGE_HOURS,
   MIN_SALT_LENGTH,
-  UPSTREAM_CALLS_PER_SEARCH,
   upstreamDailyCap,
 } from "./config";
 import { ApiError, errorResponse, jsonResponse } from "./http";
@@ -113,21 +112,21 @@ async function fetchFares(
 ): Promise<CachedFares> {
   const now = deps.now();
   const cap = upstreamDailyCap(env);
-  if (!(await reserveUpstreamCalls(env.DB, UPSTREAM_CALLS_PER_SEARCH, cap, now))) {
+  if (!(await reserveUpstreamCalls(env.DB, callsPerSearch(query), cap, now))) {
     throw new ApiError("quota_exhausted", secondsUntilNext(DAY_MS, now));
   }
-  const fares = await searchFares(query, token, deps);
+  const fares = await searchMonth(query, token, deps);
   return { fetchedAt: deps.now(), faresJson: JSON.stringify(fares) };
 }
 
-/** The stored JSON is embedded as text: parsing it again would only cost CPU time. */
-function faresResponse(query: FareQuery, fares: CachedFares, cached: boolean): Response {
-  const head = JSON.stringify({
+/** The stored JSON is embedded as text, so prices are never parsed again. */
+function faresResponse(query: FareQuery, month: CachedFares, cached: boolean): Response {
+  const meta = JSON.stringify({
     source: "aviasales",
-    fetchedAt: new Date(fares.fetchedAt).toISOString(),
+    fetchedAt: new Date(month.fetchedAt).toISOString(),
     cached,
     currency: query.currency.toUpperCase(),
     maxAgeHours: MAX_AGE_HOURS,
   });
-  return jsonResponse(`${head.slice(0, -1)},"fares":${fares.faresJson}}`);
+  return jsonResponse(`${meta.slice(0, -1)},"fares":${month.faresJson}}`);
 }

@@ -21,14 +21,15 @@ class FareCard extends StatelessWidget {
     final formats = Formats(l10n);
     final offer = fare.offer;
     final price = offer.price;
-    final display = fare.query.criteria.displayCurrency.currency;
+    final criteria = fare.query.criteria;
+    final display = criteria.displayCurrency.currency;
     final converted = price.total.currency == display ? null : rates?.convert(price.total, display);
     final out = offer.itinerary.outbound;
     final back = offer.itinerary.inbound;
     final carrier = out.segments.first.carrier;
     final airline = AirlineDirectory.byCode(carrier);
     final now = context.services.clock();
-    final stale = offer.freshness(now: now) == FreshnessStatus.stale;
+    final old = FreshnessPolicy.forAlert(offer.nature).classify(observedAt: offer.observedAt, now: now) == FreshnessStatus.stale;
 
     final priceBlock = Column(
       crossAxisAlignment: CrossAxisAlignment.end,
@@ -72,7 +73,7 @@ class FareCard extends StatelessWidget {
                       ),
                       const SizedBox(height: 2),
                       Text(
-                        AirlineDirectory.nameOf(carrier),
+                        _airlines(formats),
                         style: context.text.bodyMedium?.copyWith(color: context.colors.onSurfaceVariant),
                       ),
                     ],
@@ -83,8 +84,11 @@ class FareCard extends StatelessWidget {
               ],
             ),
             const SizedBox(height: 12),
-            _LegLine(leg: out, formats: formats),
-            if (back != null) ...[const SizedBox(height: 6), _LegLine(leg: back, formats: formats)],
+            _LegLine(leg: out, formats: formats, from: criteria.origin, to: criteria.destination),
+            if (back != null) ...[
+              const SizedBox(height: 6),
+              _LegLine(leg: back, formats: formats, from: criteria.destination, to: criteria.origin),
+            ],
             const SizedBox(height: 12),
             Wrap(
               spacing: 8,
@@ -98,11 +102,19 @@ class FareCard extends StatelessWidget {
                     now: now,
                   ),
                   icon: Icons.schedule,
-                  color: stale ? context.colors.tertiary : null,
+                  color: old ? context.colors.tertiary : null,
                 ),
+                if (offer.isSplitTicket) Tag(l10n.splitTicket, icon: Icons.call_split),
                 if (offer.isDemo) Tag('DEMO', color: context.colors.tertiary),
               ],
             ),
+            if (offer.isSplitTicket) ...[
+              const SizedBox(height: 8),
+              Text(
+                l10n.splitTicketNote,
+                style: context.text.bodySmall?.copyWith(color: context.colors.onSurfaceVariant),
+              ),
+            ],
             if (price.isGroupEstimate) ...[
               const SizedBox(height: 8),
               Text(
@@ -137,27 +149,46 @@ class FareCard extends StatelessWidget {
       ),
     );
   }
+
+  /// The airline and, when it is not Aviasales itself, who sells the ticket.
+  String _airlines(Formats formats) {
+    final itinerary = fare.offer.itinerary;
+    final carriers = {itinerary.outbound.segments.first.carrier, ?itinerary.inbound?.segments.first.carrier};
+    final airlines = carriers.map(formats.airline).toSet().join(', ');
+    final seller = fare.offer.seller.sellerName;
+    return [
+      airlines,
+      if (seller != 'Aviasales' && seller != airlines && !fare.offer.isDemo) formats.l10n.soldBy(seller),
+    ].join(' · ');
+  }
 }
 
 class _LegLine extends StatelessWidget {
-  const _LegLine({required this.leg, required this.formats});
+  const _LegLine({required this.leg, required this.formats, required this.from, required this.to});
 
   final Leg leg;
   final Formats formats;
+  final PlaceCode from;
+  final PlaceCode to;
 
   @override
   Widget build(BuildContext context) {
     final muted = context.text.bodyMedium?.copyWith(color: context.colors.onSurfaceVariant);
+    final airports = context.services.airports;
+    String city(PlaceCode place) => Formats.city(airports, place, formats.locale);
     return Wrap(
       crossAxisAlignment: WrapCrossAlignment.center,
       spacing: 10,
       children: [
         Text(
-          '${formats.clock(leg.departure.airportLocal)}  ${leg.origin} → ${leg.destination}',
+          leg.timeKnown
+              ? '${formats.clock(leg.departure.airportLocal)}  ${leg.origin} → ${leg.destination}'
+              : '${city(from)} → ${city(to)}',
           style: context.text.bodyLarge?.copyWith(fontFeatures: const [FontFeature.tabularFigures()]),
         ),
         Text(formats.stops(leg.stops), style: muted),
         if (leg.durationKnown) Text(formats.duration(leg.duration), style: muted),
+        if (!leg.timeKnown) Text(formats.l10n.timeOnSite, style: muted),
       ],
     );
   }

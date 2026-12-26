@@ -1,3 +1,4 @@
+import '../search/place.dart';
 import '../search/search_criteria.dart';
 import '../search/travel_date.dart';
 
@@ -8,7 +9,17 @@ abstract final class ManualSearchLinks {
   static const Set<String> hosts = {'www.aviasales.com', 'www.google.com'};
 
   /// `https://www.aviasales.com/search/KRK2012WAW27122` + children, infants.
-  static Uri aviasales(SearchCriteria criteria, DateCombination dates) {
+  static Uri aviasales(SearchCriteria criteria, DateCombination dates) =>
+      aviasalesFor(criteria.origin, criteria.destination, dates.outbound, dates.inbound, criteria);
+
+  /// Same, for one leg of a trip.
+  static Uri aviasalesFor(
+    PlaceCode origin,
+    PlaceCode destination,
+    TravelDate depart,
+    TravelDate? back,
+    SearchCriteria criteria,
+  ) {
     final p = criteria.passengers;
     final children = p.childAges.length - p.infants;
     final cabin = switch (criteria.cabin) {
@@ -20,11 +31,11 @@ abstract final class ManualSearchLinks {
     final counts = p.infants > 0
         ? '${p.adults}$children${p.infants}'
         : children > 0
-            ? '${p.adults}$children'
-            : '${p.adults}';
-    final inbound = dates.inbound;
-    final path = '${criteria.origin.code}${_ddmm(dates.outbound)}${criteria.destination.code}'
-        '${inbound == null ? '' : _ddmm(inbound)}$cabin$counts';
+        ? '${p.adults}$children'
+        : '${p.adults}';
+    final path =
+        '${origin.code}${_ddmm(depart)}${destination.code}'
+        '${back == null ? '' : _ddmm(back)}$cabin$counts';
     return Uri.https('www.aviasales.com', '/search/$path');
   }
 

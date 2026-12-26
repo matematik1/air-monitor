@@ -102,7 +102,9 @@ class _ResultsViewState extends State<ResultsView> {
         .toList();
     if (_sort == _Sort.date) {
       fares.sort(
-        (a, b) => a.offer.itinerary.outbound.departure.utc.compareTo(b.offer.itinerary.outbound.departure.utc),
+        (a, b) => a.offer.itinerary.outbound.departure.airportLocal.compareTo(
+          b.offer.itinerary.outbound.departure.airportLocal,
+        ),
       );
     }
     final done = progress.isDone;

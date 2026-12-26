@@ -25,11 +25,21 @@ final class FreshnessPolicy {
   });
 
   /// For prices found by earlier searches: never "current", and "recent"
-  /// for as long as the source itself keeps them (48 h for Aviasales).
+  /// for as long as the source itself keeps them (7 days for Aviasales).
   static const cachedObservation = FreshnessPolicy(
     currentFor: Duration.zero,
-    recentFor: Duration(hours: 50),
+    recentFor: Duration(days: 7, hours: 2),
   );
+
+  /// Alerts ask the user to act, so they need younger prices than search
+  /// results, which only state their age.
+  static const cachedAlert = FreshnessPolicy(
+    currentFor: Duration.zero,
+    recentFor: Duration(hours: 48),
+  );
+
+  static FreshnessPolicy forAlert(PriceNature nature) =>
+      nature == PriceNature.cachedObservation ? cachedAlert : forNature(nature);
 
   static FreshnessPolicy forNature(PriceNature nature) => switch (nature) {
         PriceNature.cachedObservation => cachedObservation,

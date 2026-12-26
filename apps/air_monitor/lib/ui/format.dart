@@ -1,5 +1,6 @@
 import 'package:air_monitor_core/air_monitor_core.dart';
 import 'package:air_monitor_data/air_monitor_data.dart';
+import 'package:air_monitor_services/air_monitor_services.dart';
 import 'package:intl/intl.dart';
 
 import '../l10n/app_localizations.dart';
@@ -77,6 +78,10 @@ final class Formats {
     return l10n.agoDays(age.inDays);
   }
 
+  /// `YY` stands for "the source did not name the airline".
+  String airline(String carrier) =>
+      carrier == AviasalesProvider.unknownCarrier ? l10n.airlineUnknown : AirlineDirectory.nameOf(carrier);
+
   /// Where the price comes from in time, e.g. "Found 5 hours ago".
   String seen({
     required PriceNature nature,
@@ -86,7 +91,7 @@ final class Formats {
   }) {
     if (nature == PriceNature.userReported) return l10n.enteredAgo(ago(observedAt, now));
     final age = now.toUtc().difference(observedAt.toUtc());
-    if (uncertainty != null && age < const Duration(hours: 24)) return l10n.foundWithin;
+    if (uncertainty != null && age < const Duration(hours: 48)) return l10n.foundWithin;
     return l10n.foundAgo(ago(observedAt, now));
   }
 
@@ -119,7 +124,7 @@ final class Formats {
   };
 
   static String city(AirportDirectory airports, PlaceCode place, String locale) =>
-      airports.byCode(place.code)?.city(locale) ?? place.code;
+      airports.placeName(place, locale);
 
   /// `Краків → Барселона`.
   String route(AirportDirectory airports, SearchCriteria c) =>

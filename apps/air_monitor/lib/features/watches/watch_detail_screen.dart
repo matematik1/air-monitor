@@ -296,7 +296,7 @@ class _HistoryRow extends StatelessWidget {
       if (o.nature == PriceNature.userReported)
         o.sellerName
       else ...[
-        o.carriers.map(AirlineDirectory.nameOf).join(', '),
+        o.carriers.map(formats.airline).toSet().join(', '),
         formats.stops(stops),
       ],
     ].join(' · ');

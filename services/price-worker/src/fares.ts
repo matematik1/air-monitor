@@ -1,13 +1,17 @@
-import { MAX_FARES } from "./config";
+import { DAY_MS, MAX_MONTH_FARES } from "./config";
 import { type FareQuery, isCalendarDate } from "./validation";
 
 export interface Fare {
-  originAirport: string;
-  destinationAirport: string;
+  /** Calendar dates at the airports; always known. */
+  departDate: string;
+  returnDate: string | null;
+  /** Airport, airline and time are null when only the day's price is known. */
+  originAirport: string | null;
+  destinationAirport: string | null;
   price: string;
-  airline: string;
+  airline: string | null;
   flightNumber: string | null;
-  departureAt: string;
+  departureAt: string | null;
   returnAt: string | null;
   transfers: number;
   returnTransfers: number | null;
@@ -15,6 +19,8 @@ export interface Fare {
   durationToMinutes: number | null;
   durationBackMinutes: number | null;
   foundAt: string | null;
+  /** Agency or airline that offered the price. */
+  seller: string | null;
   path: string | null;
 }
 
@@ -30,29 +36,83 @@ const MAX_PATH_LENGTH = 1500;
 const MAX_TRANSFERS = 10;
 const MAX_DURATION_MINUTES = 20_000;
 const CLOCK_SKEW_MS = 5 * 60_000;
+const MAX_FOUND_AGE_MS = 7 * DAY_MS;
 
-export function parseFares(
-  items: readonly unknown[],
-  latestItems: readonly unknown[],
-  query: FareQuery,
-  now: number,
-): Fare[] {
-  const foundAtByFare = indexFoundAt(latestItems, now);
+export function parseTickets(items: readonly unknown[], query: FareQuery, now: number): Fare[] {
   const fares: Fare[] = [];
   for (const item of items) {
-    if (fares.length === MAX_FARES) break;
-    const fare = isItem(item) ? parseFare(item, query, foundAtByFare) : null;
+    if (fares.length === MAX_MONTH_FARES) break;
+    const fare = isItem(item) ? parseTicket(item, query, now) : null;
     if (fare !== null) fares.push(fare);
   }
   return fares;
 }
 
+/** Cheapest price per day; the flight itself is not named by this method. */
+export function parseDays(items: readonly unknown[], query: FareQuery, now: number): Fare[] {
+  const fares: Fare[] = [];
+  for (const item of items.slice(0, 62)) {
+    if (!isItem(item)) continue;
+    const departDate = item["depart_date"];
+    const price = formatPrice(item["value"]);
+    const transfers = integerUpTo(item["number_of_changes"], 0, MAX_TRANSFERS);
+    const foundAt = timestamp(item["found_at"]);
+    const epochMs = foundAt === null ? null : Date.parse(foundAt);
+    if (
+      typeof departDate !== "string" ||
+      !isCalendarDate(departDate) ||
+      departDate.slice(0, 7) !== query.departMonth ||
+      // For an airport upstream answers with the whole city: not the same trip.
+      item["origin"] !== query.origin ||
+      item["destination"] !== query.destination ||
+      (item["return_date"] ?? "") !== "" ||
+      (item["trip_class"] ?? 0) !== 0 ||
+      item["actual"] === false ||
+      price === null ||
+      transfers === null ||
+      epochMs === null ||
+      epochMs > now + CLOCK_SKEW_MS ||
+      epochMs < now - MAX_FOUND_AGE_MS
+    ) {
+      continue;
+    }
+    fares.push({
+      departDate,
+      returnDate: null,
+      originAirport: null,
+      destinationAirport: null,
+      price,
+      airline: null,
+      flightNumber: null,
+      departureAt: null,
+      returnAt: null,
+      transfers,
+      returnTransfers: null,
+      durationMinutes: duration(item["duration"]),
+      durationToMinutes: null,
+      durationBackMinutes: null,
+      foundAt: new Date(Math.min(epochMs, now)).toISOString(),
+      seller: sellerName(item["gate"]),
+      path: null,
+    });
+  }
+  return fares;
+}
+
+/** Adds a day's price unless a named ticket already shows the same offer. */
+export function mergeDays(tickets: Fare[], days: Fare[]): Fare[] {
+  const known = new Map(tickets.map((t) => [`${t.departDate}|${t.price}|${t.transfers}`, t]));
+  const extra: Fare[] = [];
+  for (const day of days) {
+    const ticket = known.get(`${day.departDate}|${day.price}|${day.transfers}`);
+    if (ticket === undefined) extra.push(day);
+    else ticket.foundAt ??= day.foundAt;
+  }
+  return [...tickets, ...extra];
+}
+
 /** Returns null for an item that is malformed or answers a different search. */
-function parseFare(
-  item: Item,
-  query: FareQuery,
-  foundAtByFare: ReadonlyMap<string, number>,
-): Fare | null {
+function parseTicket(item: Item, query: FareQuery, now: number): Fare | null {
   const originAirport = matching(item["origin_airport"], AIRPORT);
   const destinationAirport = matching(item["destination_airport"], AIRPORT);
   const airline = matching(item["airline"], AIRLINE);
@@ -66,7 +126,7 @@ function parseFare(
     price === null ||
     transfers === null ||
     departureAt === null ||
-    localDate(departureAt) !== query.depart
+    localDate(departureAt).slice(0, 7) !== query.departMonth
   ) {
     return null;
   }
@@ -77,18 +137,20 @@ function parseFare(
   const returnAt = hasReturn ? timestamp(rawReturnAt) : null;
   const actualReturnDate = returnAt === null ? null : localDate(returnAt);
   if (hasReturn && returnAt === null) return null;
-  if (actualReturnDate !== query.returnDate) return null;
+  if ((actualReturnDate?.slice(0, 7) ?? null) !== query.returnMonth) return null;
+  if (actualReturnDate !== null && actualReturnDate < localDate(departureAt)) return null;
 
   const isRoundTrip = returnAt !== null;
   const returnTransfers = isRoundTrip
     ? integerUpTo(item["return_transfers"], 0, MAX_TRANSFERS)
     : null;
-  if (query.direct && (transfers !== 0 || (isRoundTrip && returnTransfers !== 0))) return null;
 
   const rawFlightNumber = item["flight_number"];
-  const foundAt = foundAtByFare.get(fareKey(query.depart, query.returnDate, price, transfers));
+  const path = safePath(item["link"]);
 
   return {
+    departDate: localDate(departureAt),
+    returnDate: actualReturnDate,
     originAirport,
     destinationAirport,
     price,
@@ -104,49 +166,30 @@ function parseFare(
     durationMinutes: duration(item["duration"]),
     durationToMinutes: duration(item["duration_to"]),
     durationBackMinutes: isRoundTrip ? duration(item["duration_back"]) : null,
-    foundAt: foundAt === undefined ? null : new Date(foundAt).toISOString(),
-    path: safePath(item["link"]),
+    foundAt: path === null ? null : foundAtFromPath(path, now),
+    seller: sellerName(item["gate"]),
+    path,
   };
 }
 
-/**
- * When several observations share a key they cannot be told apart, so the
- * oldest one is kept: a fare must not look fresher than it may be.
- */
-function indexFoundAt(items: readonly unknown[], now: number): Map<string, number> {
-  const index = new Map<string, number>();
-  for (const item of items) {
-    if (!isItem(item)) continue;
-    const depart = item["depart_date"];
-    const returnDate = item["return_date"] || null;
-    const price = formatPrice(item["value"]);
-    const transfers = integerUpTo(item["number_of_changes"], 0, MAX_TRANSFERS);
-    const foundAt = timestamp(item["found_at"]);
-    if (
-      typeof depart !== "string" ||
-      (returnDate !== null && typeof returnDate !== "string") ||
-      price === null ||
-      transfers === null ||
-      foundAt === null
-    ) {
-      continue;
-    }
-    const epochMs = Date.parse(foundAt);
-    if (epochMs > now + CLOCK_SKEW_MS) continue;
-    const key = fareKey(depart, returnDate, price, transfers);
-    const known = index.get(key);
-    if (known === undefined || epochMs < known) index.set(key, epochMs);
-  }
-  return index;
-}
+const PRICE_ID = /[?&]expected_price_uuid=([0-9a-f]{8})-([0-9a-f]{4})-[78][0-9a-f]{3}-/;
+const SEARCH_DATE = /[?&]search_date=(\d{2})(\d{2})(\d{4})(?:&|$)/;
 
-function fareKey(
-  depart: string,
-  returnDate: string | null,
-  price: string,
-  transfers: number,
-): string {
-  return `${depart}|${returnDate ?? ""}|${price}|${transfers}`;
+/**
+ * When the price was found. The API has no such field for this method, but the
+ * ticket link carries a time-ordered price id and the day of the search. The
+ * time is used only if both agree (UTC, one day of tolerance for time zones);
+ * otherwise the age is honestly unknown.
+ */
+export function foundAtFromPath(path: string, now: number): string | null {
+  const id = PRICE_ID.exec(path);
+  const day = SEARCH_DATE.exec(path);
+  if (id === null || day === null) return null;
+  const epochMs = Number.parseInt(`${id[1]}${id[2]}`, 16);
+  const searchDay = Date.UTC(Number(day[3]), Number(day[2]) - 1, Number(day[1]));
+  if (epochMs < searchDay - DAY_MS || epochMs >= searchDay + 2 * DAY_MS) return null;
+  if (epochMs > now + CLOCK_SKEW_MS || epochMs < now - MAX_FOUND_AGE_MS) return null;
+  return new Date(Math.min(epochMs, now)).toISOString();
 }
 
 /**
@@ -173,6 +216,13 @@ export function safePath(value: unknown): string | null {
     return null;
   }
   return value;
+}
+
+/** Plain short names only; anything else is dropped. */
+function sellerName(value: unknown): string | null {
+  if (typeof value !== "string") return null;
+  const name = value.trim();
+  return /^[\p{L}\p{N}][\p{L}\p{N} .,&'()+-]{0,39}$/u.test(name) ? name : null;
 }
 
 function isItem(value: unknown): value is Item {

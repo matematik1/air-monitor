@@ -49,7 +49,7 @@ void main() {
           );
         }
       });
-      final app = (await tester.runAsync(() => createTestApp(demo: true)))!;
+      final app = (await tester.runAsync(() => createTestApp(prices: true)))!;
       final services = app.services;
       final watch = await tester.runAsync(() async {
         final created = await services.watches.create(
@@ -106,6 +106,28 @@ void main() {
       await tester.tap(find.byKey(const Key('search')));
       await tester.settle();
       await shot(tester, '$tag-3-results');
+      if (tag == 'phone') {
+        await tester.tap(find.byType(BackButton).last);
+        await tester.settle();
+      }
+      await tester.tap(find.byKey(const Key('to')));
+      await tester.settle();
+      await tester.enterText(find.byKey(const Key('place-input')), 'лондон');
+      await tester.settle();
+      await shot(tester, '$tag-3a-place');
+      await tester.tap(find.text('LON'));
+      await tester.settle();
+      await tester.tap(find.text('Туди й назад'));
+      await tester.settle();
+      await tester.tap(find.byKey(const Key('return')));
+      await tester.settle();
+      await tester.tap(find.text('17').last);
+      await tester.tap(find.text('OK'));
+      await tester.settle();
+      await tester.ensureVisible(find.byKey(const Key('search')));
+      await tester.tap(find.byKey(const Key('search')));
+      await tester.settle();
+      await shot(tester, '$tag-3b-round');
       if (tag == 'phone') {
         await tester.tap(find.byType(BackButton).last);
         await tester.settle();
