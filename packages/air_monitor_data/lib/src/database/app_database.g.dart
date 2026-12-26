@@ -2678,6 +2678,40 @@ class $PriceObservationsTable extends PriceObservations
       ).withConverter<PriceCompleteness>(
         $PriceObservationsTable.$convertercompleteness,
       );
+  @override
+  late final GeneratedColumnWithTypeConverter<PriceNature, String> nature =
+      GeneratedColumn<String>(
+        'nature',
+        aliasedName,
+        false,
+        type: DriftSqlType.string,
+        requiredDuringInsert: true,
+      ).withConverter<PriceNature>($PriceObservationsTable.$converternature);
+  static const VerificationMeta _ageUncertaintyMinutesMeta =
+      const VerificationMeta('ageUncertaintyMinutes');
+  @override
+  late final GeneratedColumn<int> ageUncertaintyMinutes = GeneratedColumn<int>(
+    'age_uncertainty_minutes',
+    aliasedName,
+    true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _isGroupEstimateMeta = const VerificationMeta(
+    'isGroupEstimate',
+  );
+  @override
+  late final GeneratedColumn<bool> isGroupEstimate = GeneratedColumn<bool>(
+    'is_group_estimate',
+    aliasedName,
+    false,
+    type: DriftSqlType.bool,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'CHECK ("is_group_estimate" IN (0, 1))',
+    ),
+    defaultValue: const Constant(false),
+  );
   static const VerificationMeta _outboundStopsMeta = const VerificationMeta(
     'outboundStops',
   );
@@ -2789,6 +2823,9 @@ class $PriceObservationsTable extends PriceObservations
     currency,
     passengerCount,
     completeness,
+    nature,
+    ageUncertaintyMinutes,
+    isGroupEstimate,
     outboundStops,
     inboundStops,
     departureAt,
@@ -2896,6 +2933,24 @@ class $PriceObservationsTable extends PriceObservations
       );
     } else if (isInserting) {
       context.missing(_passengerCountMeta);
+    }
+    if (data.containsKey('age_uncertainty_minutes')) {
+      context.handle(
+        _ageUncertaintyMinutesMeta,
+        ageUncertaintyMinutes.isAcceptableOrUnknown(
+          data['age_uncertainty_minutes']!,
+          _ageUncertaintyMinutesMeta,
+        ),
+      );
+    }
+    if (data.containsKey('is_group_estimate')) {
+      context.handle(
+        _isGroupEstimateMeta,
+        isGroupEstimate.isAcceptableOrUnknown(
+          data['is_group_estimate']!,
+          _isGroupEstimateMeta,
+        ),
+      );
     }
     if (data.containsKey('outbound_stops')) {
       context.handle(
@@ -3027,6 +3082,20 @@ class $PriceObservationsTable extends PriceObservations
           data['${effectivePrefix}completeness'],
         )!,
       ),
+      nature: $PriceObservationsTable.$converternature.fromSql(
+        attachedDatabase.typeMapping.read(
+          DriftSqlType.string,
+          data['${effectivePrefix}nature'],
+        )!,
+      ),
+      ageUncertaintyMinutes: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}age_uncertainty_minutes'],
+      ),
+      isGroupEstimate: attachedDatabase.typeMapping.read(
+        DriftSqlType.bool,
+        data['${effectivePrefix}is_group_estimate'],
+      )!,
       outboundStops: attachedDatabase.typeMapping.read(
         DriftSqlType.int,
         data['${effectivePrefix}outbound_stops'],
@@ -3075,6 +3144,8 @@ class $PriceObservationsTable extends PriceObservations
   $convertercompleteness = const EnumNameConverter<PriceCompleteness>(
     PriceCompleteness.values,
   );
+  static JsonTypeConverter2<PriceNature, String, String> $converternature =
+      const EnumNameConverter<PriceNature>(PriceNature.values);
 }
 
 class ObservationRow extends DataClass implements Insertable<ObservationRow> {
@@ -3090,6 +3161,15 @@ class ObservationRow extends DataClass implements Insertable<ObservationRow> {
   final String currency;
   final int passengerCount;
   final PriceCompleteness completeness;
+
+  /// Live quote, cached observation or typed in by the user.
+  final PriceNature nature;
+
+  /// Set when the price may be older than [observedAt] by up to this much.
+  final int? ageUncertaintyMinutes;
+
+  /// Total is one quoted price multiplied by the number of passengers.
+  final bool isGroupEstimate;
   final int outboundStops;
   final int? inboundStops;
   final DateTime departureAt;
@@ -3113,6 +3193,9 @@ class ObservationRow extends DataClass implements Insertable<ObservationRow> {
     required this.currency,
     required this.passengerCount,
     required this.completeness,
+    required this.nature,
+    this.ageUncertaintyMinutes,
+    required this.isGroupEstimate,
     required this.outboundStops,
     this.inboundStops,
     required this.departureAt,
@@ -3147,6 +3230,15 @@ class ObservationRow extends DataClass implements Insertable<ObservationRow> {
         $PriceObservationsTable.$convertercompleteness.toSql(completeness),
       );
     }
+    {
+      map['nature'] = Variable<String>(
+        $PriceObservationsTable.$converternature.toSql(nature),
+      );
+    }
+    if (!nullToAbsent || ageUncertaintyMinutes != null) {
+      map['age_uncertainty_minutes'] = Variable<int>(ageUncertaintyMinutes);
+    }
+    map['is_group_estimate'] = Variable<bool>(isGroupEstimate);
     map['outbound_stops'] = Variable<int>(outboundStops);
     if (!nullToAbsent || inboundStops != null) {
       map['inbound_stops'] = Variable<int>(inboundStops);
@@ -3178,6 +3270,11 @@ class ObservationRow extends DataClass implements Insertable<ObservationRow> {
       currency: Value(currency),
       passengerCount: Value(passengerCount),
       completeness: Value(completeness),
+      nature: Value(nature),
+      ageUncertaintyMinutes: ageUncertaintyMinutes == null && nullToAbsent
+          ? const Value.absent()
+          : Value(ageUncertaintyMinutes),
+      isGroupEstimate: Value(isGroupEstimate),
       outboundStops: Value(outboundStops),
       inboundStops: inboundStops == null && nullToAbsent
           ? const Value.absent()
@@ -3215,6 +3312,13 @@ class ObservationRow extends DataClass implements Insertable<ObservationRow> {
       completeness: $PriceObservationsTable.$convertercompleteness.fromJson(
         serializer.fromJson<String>(json['completeness']),
       ),
+      nature: $PriceObservationsTable.$converternature.fromJson(
+        serializer.fromJson<String>(json['nature']),
+      ),
+      ageUncertaintyMinutes: serializer.fromJson<int?>(
+        json['ageUncertaintyMinutes'],
+      ),
+      isGroupEstimate: serializer.fromJson<bool>(json['isGroupEstimate']),
       outboundStops: serializer.fromJson<int>(json['outboundStops']),
       inboundStops: serializer.fromJson<int?>(json['inboundStops']),
       departureAt: serializer.fromJson<DateTime>(json['departureAt']),
@@ -3245,6 +3349,11 @@ class ObservationRow extends DataClass implements Insertable<ObservationRow> {
       'completeness': serializer.toJson<String>(
         $PriceObservationsTable.$convertercompleteness.toJson(completeness),
       ),
+      'nature': serializer.toJson<String>(
+        $PriceObservationsTable.$converternature.toJson(nature),
+      ),
+      'ageUncertaintyMinutes': serializer.toJson<int?>(ageUncertaintyMinutes),
+      'isGroupEstimate': serializer.toJson<bool>(isGroupEstimate),
       'outboundStops': serializer.toJson<int>(outboundStops),
       'inboundStops': serializer.toJson<int?>(inboundStops),
       'departureAt': serializer.toJson<DateTime>(departureAt),
@@ -3269,6 +3378,9 @@ class ObservationRow extends DataClass implements Insertable<ObservationRow> {
     String? currency,
     int? passengerCount,
     PriceCompleteness? completeness,
+    PriceNature? nature,
+    Value<int?> ageUncertaintyMinutes = const Value.absent(),
+    bool? isGroupEstimate,
     int? outboundStops,
     Value<int?> inboundStops = const Value.absent(),
     DateTime? departureAt,
@@ -3290,6 +3402,11 @@ class ObservationRow extends DataClass implements Insertable<ObservationRow> {
     currency: currency ?? this.currency,
     passengerCount: passengerCount ?? this.passengerCount,
     completeness: completeness ?? this.completeness,
+    nature: nature ?? this.nature,
+    ageUncertaintyMinutes: ageUncertaintyMinutes.present
+        ? ageUncertaintyMinutes.value
+        : this.ageUncertaintyMinutes,
+    isGroupEstimate: isGroupEstimate ?? this.isGroupEstimate,
     outboundStops: outboundStops ?? this.outboundStops,
     inboundStops: inboundStops.present ? inboundStops.value : this.inboundStops,
     departureAt: departureAt ?? this.departureAt,
@@ -3327,6 +3444,13 @@ class ObservationRow extends DataClass implements Insertable<ObservationRow> {
       completeness: data.completeness.present
           ? data.completeness.value
           : this.completeness,
+      nature: data.nature.present ? data.nature.value : this.nature,
+      ageUncertaintyMinutes: data.ageUncertaintyMinutes.present
+          ? data.ageUncertaintyMinutes.value
+          : this.ageUncertaintyMinutes,
+      isGroupEstimate: data.isGroupEstimate.present
+          ? data.isGroupEstimate.value
+          : this.isGroupEstimate,
       outboundStops: data.outboundStops.present
           ? data.outboundStops.value
           : this.outboundStops,
@@ -3363,6 +3487,9 @@ class ObservationRow extends DataClass implements Insertable<ObservationRow> {
           ..write('currency: $currency, ')
           ..write('passengerCount: $passengerCount, ')
           ..write('completeness: $completeness, ')
+          ..write('nature: $nature, ')
+          ..write('ageUncertaintyMinutes: $ageUncertaintyMinutes, ')
+          ..write('isGroupEstimate: $isGroupEstimate, ')
           ..write('outboundStops: $outboundStops, ')
           ..write('inboundStops: $inboundStops, ')
           ..write('departureAt: $departureAt, ')
@@ -3376,7 +3503,7 @@ class ObservationRow extends DataClass implements Insertable<ObservationRow> {
   }
 
   @override
-  int get hashCode => Object.hash(
+  int get hashCode => Object.hashAll([
     id,
     watchId,
     profileId,
@@ -3389,6 +3516,9 @@ class ObservationRow extends DataClass implements Insertable<ObservationRow> {
     currency,
     passengerCount,
     completeness,
+    nature,
+    ageUncertaintyMinutes,
+    isGroupEstimate,
     outboundStops,
     inboundStops,
     departureAt,
@@ -3397,7 +3527,7 @@ class ObservationRow extends DataClass implements Insertable<ObservationRow> {
     sellerUrl,
     observedAt,
     pinnedAt,
-  );
+  ]);
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
@@ -3414,6 +3544,9 @@ class ObservationRow extends DataClass implements Insertable<ObservationRow> {
           other.currency == this.currency &&
           other.passengerCount == this.passengerCount &&
           other.completeness == this.completeness &&
+          other.nature == this.nature &&
+          other.ageUncertaintyMinutes == this.ageUncertaintyMinutes &&
+          other.isGroupEstimate == this.isGroupEstimate &&
           other.outboundStops == this.outboundStops &&
           other.inboundStops == this.inboundStops &&
           other.departureAt == this.departureAt &&
@@ -3437,6 +3570,9 @@ class PriceObservationsCompanion extends UpdateCompanion<ObservationRow> {
   final Value<String> currency;
   final Value<int> passengerCount;
   final Value<PriceCompleteness> completeness;
+  final Value<PriceNature> nature;
+  final Value<int?> ageUncertaintyMinutes;
+  final Value<bool> isGroupEstimate;
   final Value<int> outboundStops;
   final Value<int?> inboundStops;
   final Value<DateTime> departureAt;
@@ -3459,6 +3595,9 @@ class PriceObservationsCompanion extends UpdateCompanion<ObservationRow> {
     this.currency = const Value.absent(),
     this.passengerCount = const Value.absent(),
     this.completeness = const Value.absent(),
+    this.nature = const Value.absent(),
+    this.ageUncertaintyMinutes = const Value.absent(),
+    this.isGroupEstimate = const Value.absent(),
     this.outboundStops = const Value.absent(),
     this.inboundStops = const Value.absent(),
     this.departureAt = const Value.absent(),
@@ -3482,6 +3621,9 @@ class PriceObservationsCompanion extends UpdateCompanion<ObservationRow> {
     required String currency,
     required int passengerCount,
     required PriceCompleteness completeness,
+    required PriceNature nature,
+    this.ageUncertaintyMinutes = const Value.absent(),
+    this.isGroupEstimate = const Value.absent(),
     required int outboundStops,
     this.inboundStops = const Value.absent(),
     required DateTime departureAt,
@@ -3502,6 +3644,7 @@ class PriceObservationsCompanion extends UpdateCompanion<ObservationRow> {
        currency = Value(currency),
        passengerCount = Value(passengerCount),
        completeness = Value(completeness),
+       nature = Value(nature),
        outboundStops = Value(outboundStops),
        departureAt = Value(departureAt),
        carriers = Value(carriers),
@@ -3521,6 +3664,9 @@ class PriceObservationsCompanion extends UpdateCompanion<ObservationRow> {
     Expression<String>? currency,
     Expression<int>? passengerCount,
     Expression<String>? completeness,
+    Expression<String>? nature,
+    Expression<int>? ageUncertaintyMinutes,
+    Expression<bool>? isGroupEstimate,
     Expression<int>? outboundStops,
     Expression<int>? inboundStops,
     Expression<DateTime>? departureAt,
@@ -3544,6 +3690,10 @@ class PriceObservationsCompanion extends UpdateCompanion<ObservationRow> {
       if (currency != null) 'currency': currency,
       if (passengerCount != null) 'passenger_count': passengerCount,
       if (completeness != null) 'completeness': completeness,
+      if (nature != null) 'nature': nature,
+      if (ageUncertaintyMinutes != null)
+        'age_uncertainty_minutes': ageUncertaintyMinutes,
+      if (isGroupEstimate != null) 'is_group_estimate': isGroupEstimate,
       if (outboundStops != null) 'outbound_stops': outboundStops,
       if (inboundStops != null) 'inbound_stops': inboundStops,
       if (departureAt != null) 'departure_at': departureAt,
@@ -3569,6 +3719,9 @@ class PriceObservationsCompanion extends UpdateCompanion<ObservationRow> {
     Value<String>? currency,
     Value<int>? passengerCount,
     Value<PriceCompleteness>? completeness,
+    Value<PriceNature>? nature,
+    Value<int?>? ageUncertaintyMinutes,
+    Value<bool>? isGroupEstimate,
     Value<int>? outboundStops,
     Value<int?>? inboundStops,
     Value<DateTime>? departureAt,
@@ -3592,6 +3745,10 @@ class PriceObservationsCompanion extends UpdateCompanion<ObservationRow> {
       currency: currency ?? this.currency,
       passengerCount: passengerCount ?? this.passengerCount,
       completeness: completeness ?? this.completeness,
+      nature: nature ?? this.nature,
+      ageUncertaintyMinutes:
+          ageUncertaintyMinutes ?? this.ageUncertaintyMinutes,
+      isGroupEstimate: isGroupEstimate ?? this.isGroupEstimate,
       outboundStops: outboundStops ?? this.outboundStops,
       inboundStops: inboundStops ?? this.inboundStops,
       departureAt: departureAt ?? this.departureAt,
@@ -3649,6 +3806,19 @@ class PriceObservationsCompanion extends UpdateCompanion<ObservationRow> {
         ),
       );
     }
+    if (nature.present) {
+      map['nature'] = Variable<String>(
+        $PriceObservationsTable.$converternature.toSql(nature.value),
+      );
+    }
+    if (ageUncertaintyMinutes.present) {
+      map['age_uncertainty_minutes'] = Variable<int>(
+        ageUncertaintyMinutes.value,
+      );
+    }
+    if (isGroupEstimate.present) {
+      map['is_group_estimate'] = Variable<bool>(isGroupEstimate.value);
+    }
     if (outboundStops.present) {
       map['outbound_stops'] = Variable<int>(outboundStops.value);
     }
@@ -3694,6 +3864,9 @@ class PriceObservationsCompanion extends UpdateCompanion<ObservationRow> {
           ..write('currency: $currency, ')
           ..write('passengerCount: $passengerCount, ')
           ..write('completeness: $completeness, ')
+          ..write('nature: $nature, ')
+          ..write('ageUncertaintyMinutes: $ageUncertaintyMinutes, ')
+          ..write('isGroupEstimate: $isGroupEstimate, ')
           ..write('outboundStops: $outboundStops, ')
           ..write('inboundStops: $inboundStops, ')
           ..write('departureAt: $departureAt, ')
@@ -4264,6 +4437,29 @@ class $NotificationDeliveriesTable extends NotificationDeliveries
       ).withConverter<DeliveryStatus>(
         $NotificationDeliveriesTable.$converterstatus,
       );
+  static const VerificationMeta _extraDatesMeta = const VerificationMeta(
+    'extraDates',
+  );
+  @override
+  late final GeneratedColumn<int> extraDates = GeneratedColumn<int>(
+    'extra_dates',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(0),
+  );
+  static const VerificationMeta _previousMinorMeta = const VerificationMeta(
+    'previousMinor',
+  );
+  @override
+  late final GeneratedColumn<int> previousMinor = GeneratedColumn<int>(
+    'previous_minor',
+    aliasedName,
+    true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+  );
   static const VerificationMeta _attemptsMeta = const VerificationMeta(
     'attempts',
   );
@@ -4330,6 +4526,8 @@ class $NotificationDeliveriesTable extends NotificationDeliveries
     channel,
     idempotencyKey,
     status,
+    extraDates,
+    previousMinor,
     attempts,
     nextAttemptAt,
     lastErrorCode,
@@ -4388,6 +4586,21 @@ class $NotificationDeliveriesTable extends NotificationDeliveries
       );
     } else if (isInserting) {
       context.missing(_idempotencyKeyMeta);
+    }
+    if (data.containsKey('extra_dates')) {
+      context.handle(
+        _extraDatesMeta,
+        extraDates.isAcceptableOrUnknown(data['extra_dates']!, _extraDatesMeta),
+      );
+    }
+    if (data.containsKey('previous_minor')) {
+      context.handle(
+        _previousMinorMeta,
+        previousMinor.isAcceptableOrUnknown(
+          data['previous_minor']!,
+          _previousMinorMeta,
+        ),
+      );
     }
     if (data.containsKey('attempts')) {
       context.handle(
@@ -4478,6 +4691,14 @@ class $NotificationDeliveriesTable extends NotificationDeliveries
           data['${effectivePrefix}status'],
         )!,
       ),
+      extraDates: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}extra_dates'],
+      )!,
+      previousMinor: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}previous_minor'],
+      ),
       attempts: attachedDatabase.typeMapping.read(
         DriftSqlType.int,
         data['${effectivePrefix}attempts'],
@@ -4525,6 +4746,10 @@ class DeliveryRow extends DataClass implements Insertable<DeliveryRow> {
   final NotificationChannel channel;
   final String idempotencyKey;
   final DeliveryStatus status;
+
+  /// Other dates that fired in the same check ("+3 more dates").
+  final int extraDates;
+  final int? previousMinor;
   final int attempts;
   final DateTime? nextAttemptAt;
 
@@ -4541,6 +4766,8 @@ class DeliveryRow extends DataClass implements Insertable<DeliveryRow> {
     required this.channel,
     required this.idempotencyKey,
     required this.status,
+    required this.extraDates,
+    this.previousMinor,
     required this.attempts,
     this.nextAttemptAt,
     this.lastErrorCode,
@@ -4572,6 +4799,10 @@ class DeliveryRow extends DataClass implements Insertable<DeliveryRow> {
         $NotificationDeliveriesTable.$converterstatus.toSql(status),
       );
     }
+    map['extra_dates'] = Variable<int>(extraDates);
+    if (!nullToAbsent || previousMinor != null) {
+      map['previous_minor'] = Variable<int>(previousMinor);
+    }
     map['attempts'] = Variable<int>(attempts);
     if (!nullToAbsent || nextAttemptAt != null) {
       map['next_attempt_at'] = Variable<DateTime>(nextAttemptAt);
@@ -4598,6 +4829,10 @@ class DeliveryRow extends DataClass implements Insertable<DeliveryRow> {
       channel: Value(channel),
       idempotencyKey: Value(idempotencyKey),
       status: Value(status),
+      extraDates: Value(extraDates),
+      previousMinor: previousMinor == null && nullToAbsent
+          ? const Value.absent()
+          : Value(previousMinor),
       attempts: Value(attempts),
       nextAttemptAt: nextAttemptAt == null && nullToAbsent
           ? const Value.absent()
@@ -4632,6 +4867,8 @@ class DeliveryRow extends DataClass implements Insertable<DeliveryRow> {
       status: $NotificationDeliveriesTable.$converterstatus.fromJson(
         serializer.fromJson<String>(json['status']),
       ),
+      extraDates: serializer.fromJson<int>(json['extraDates']),
+      previousMinor: serializer.fromJson<int?>(json['previousMinor']),
       attempts: serializer.fromJson<int>(json['attempts']),
       nextAttemptAt: serializer.fromJson<DateTime?>(json['nextAttemptAt']),
       lastErrorCode: serializer.fromJson<String?>(json['lastErrorCode']),
@@ -4657,6 +4894,8 @@ class DeliveryRow extends DataClass implements Insertable<DeliveryRow> {
       'status': serializer.toJson<String>(
         $NotificationDeliveriesTable.$converterstatus.toJson(status),
       ),
+      'extraDates': serializer.toJson<int>(extraDates),
+      'previousMinor': serializer.toJson<int?>(previousMinor),
       'attempts': serializer.toJson<int>(attempts),
       'nextAttemptAt': serializer.toJson<DateTime?>(nextAttemptAt),
       'lastErrorCode': serializer.toJson<String?>(lastErrorCode),
@@ -4674,6 +4913,8 @@ class DeliveryRow extends DataClass implements Insertable<DeliveryRow> {
     NotificationChannel? channel,
     String? idempotencyKey,
     DeliveryStatus? status,
+    int? extraDates,
+    Value<int?> previousMinor = const Value.absent(),
     int? attempts,
     Value<DateTime?> nextAttemptAt = const Value.absent(),
     Value<String?> lastErrorCode = const Value.absent(),
@@ -4690,6 +4931,10 @@ class DeliveryRow extends DataClass implements Insertable<DeliveryRow> {
     channel: channel ?? this.channel,
     idempotencyKey: idempotencyKey ?? this.idempotencyKey,
     status: status ?? this.status,
+    extraDates: extraDates ?? this.extraDates,
+    previousMinor: previousMinor.present
+        ? previousMinor.value
+        : this.previousMinor,
     attempts: attempts ?? this.attempts,
     nextAttemptAt: nextAttemptAt.present
         ? nextAttemptAt.value
@@ -4714,6 +4959,12 @@ class DeliveryRow extends DataClass implements Insertable<DeliveryRow> {
           ? data.idempotencyKey.value
           : this.idempotencyKey,
       status: data.status.present ? data.status.value : this.status,
+      extraDates: data.extraDates.present
+          ? data.extraDates.value
+          : this.extraDates,
+      previousMinor: data.previousMinor.present
+          ? data.previousMinor.value
+          : this.previousMinor,
       attempts: data.attempts.present ? data.attempts.value : this.attempts,
       nextAttemptAt: data.nextAttemptAt.present
           ? data.nextAttemptAt.value
@@ -4737,6 +4988,8 @@ class DeliveryRow extends DataClass implements Insertable<DeliveryRow> {
           ..write('channel: $channel, ')
           ..write('idempotencyKey: $idempotencyKey, ')
           ..write('status: $status, ')
+          ..write('extraDates: $extraDates, ')
+          ..write('previousMinor: $previousMinor, ')
           ..write('attempts: $attempts, ')
           ..write('nextAttemptAt: $nextAttemptAt, ')
           ..write('lastErrorCode: $lastErrorCode, ')
@@ -4756,6 +5009,8 @@ class DeliveryRow extends DataClass implements Insertable<DeliveryRow> {
     channel,
     idempotencyKey,
     status,
+    extraDates,
+    previousMinor,
     attempts,
     nextAttemptAt,
     lastErrorCode,
@@ -4774,6 +5029,8 @@ class DeliveryRow extends DataClass implements Insertable<DeliveryRow> {
           other.channel == this.channel &&
           other.idempotencyKey == this.idempotencyKey &&
           other.status == this.status &&
+          other.extraDates == this.extraDates &&
+          other.previousMinor == this.previousMinor &&
           other.attempts == this.attempts &&
           other.nextAttemptAt == this.nextAttemptAt &&
           other.lastErrorCode == this.lastErrorCode &&
@@ -4790,6 +5047,8 @@ class NotificationDeliveriesCompanion extends UpdateCompanion<DeliveryRow> {
   final Value<NotificationChannel> channel;
   final Value<String> idempotencyKey;
   final Value<DeliveryStatus> status;
+  final Value<int> extraDates;
+  final Value<int?> previousMinor;
   final Value<int> attempts;
   final Value<DateTime?> nextAttemptAt;
   final Value<String?> lastErrorCode;
@@ -4805,6 +5064,8 @@ class NotificationDeliveriesCompanion extends UpdateCompanion<DeliveryRow> {
     this.channel = const Value.absent(),
     this.idempotencyKey = const Value.absent(),
     this.status = const Value.absent(),
+    this.extraDates = const Value.absent(),
+    this.previousMinor = const Value.absent(),
     this.attempts = const Value.absent(),
     this.nextAttemptAt = const Value.absent(),
     this.lastErrorCode = const Value.absent(),
@@ -4821,6 +5082,8 @@ class NotificationDeliveriesCompanion extends UpdateCompanion<DeliveryRow> {
     required NotificationChannel channel,
     required String idempotencyKey,
     required DeliveryStatus status,
+    this.extraDates = const Value.absent(),
+    this.previousMinor = const Value.absent(),
     this.attempts = const Value.absent(),
     this.nextAttemptAt = const Value.absent(),
     this.lastErrorCode = const Value.absent(),
@@ -4844,6 +5107,8 @@ class NotificationDeliveriesCompanion extends UpdateCompanion<DeliveryRow> {
     Expression<String>? channel,
     Expression<String>? idempotencyKey,
     Expression<String>? status,
+    Expression<int>? extraDates,
+    Expression<int>? previousMinor,
     Expression<int>? attempts,
     Expression<DateTime>? nextAttemptAt,
     Expression<String>? lastErrorCode,
@@ -4860,6 +5125,8 @@ class NotificationDeliveriesCompanion extends UpdateCompanion<DeliveryRow> {
       if (channel != null) 'channel': channel,
       if (idempotencyKey != null) 'idempotency_key': idempotencyKey,
       if (status != null) 'status': status,
+      if (extraDates != null) 'extra_dates': extraDates,
+      if (previousMinor != null) 'previous_minor': previousMinor,
       if (attempts != null) 'attempts': attempts,
       if (nextAttemptAt != null) 'next_attempt_at': nextAttemptAt,
       if (lastErrorCode != null) 'last_error_code': lastErrorCode,
@@ -4878,6 +5145,8 @@ class NotificationDeliveriesCompanion extends UpdateCompanion<DeliveryRow> {
     Value<NotificationChannel>? channel,
     Value<String>? idempotencyKey,
     Value<DeliveryStatus>? status,
+    Value<int>? extraDates,
+    Value<int?>? previousMinor,
     Value<int>? attempts,
     Value<DateTime?>? nextAttemptAt,
     Value<String?>? lastErrorCode,
@@ -4894,6 +5163,8 @@ class NotificationDeliveriesCompanion extends UpdateCompanion<DeliveryRow> {
       channel: channel ?? this.channel,
       idempotencyKey: idempotencyKey ?? this.idempotencyKey,
       status: status ?? this.status,
+      extraDates: extraDates ?? this.extraDates,
+      previousMinor: previousMinor ?? this.previousMinor,
       attempts: attempts ?? this.attempts,
       nextAttemptAt: nextAttemptAt ?? this.nextAttemptAt,
       lastErrorCode: lastErrorCode ?? this.lastErrorCode,
@@ -4936,6 +5207,12 @@ class NotificationDeliveriesCompanion extends UpdateCompanion<DeliveryRow> {
         $NotificationDeliveriesTable.$converterstatus.toSql(status.value),
       );
     }
+    if (extraDates.present) {
+      map['extra_dates'] = Variable<int>(extraDates.value);
+    }
+    if (previousMinor.present) {
+      map['previous_minor'] = Variable<int>(previousMinor.value);
+    }
     if (attempts.present) {
       map['attempts'] = Variable<int>(attempts.value);
     }
@@ -4968,11 +5245,1388 @@ class NotificationDeliveriesCompanion extends UpdateCompanion<DeliveryRow> {
           ..write('channel: $channel, ')
           ..write('idempotencyKey: $idempotencyKey, ')
           ..write('status: $status, ')
+          ..write('extraDates: $extraDates, ')
+          ..write('previousMinor: $previousMinor, ')
           ..write('attempts: $attempts, ')
           ..write('nextAttemptAt: $nextAttemptAt, ')
           ..write('lastErrorCode: $lastErrorCode, ')
           ..write('createdAt: $createdAt, ')
           ..write('sentAt: $sentAt, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
+class $NotificationPrefsTable extends NotificationPrefs
+    with TableInfo<$NotificationPrefsTable, NotificationPrefsRow> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $NotificationPrefsTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _profileIdMeta = const VerificationMeta(
+    'profileId',
+  );
+  @override
+  late final GeneratedColumn<String> profileId = GeneratedColumn<String>(
+    'profile_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'REFERENCES profiles (id) ON DELETE CASCADE',
+    ),
+  );
+  static const VerificationMeta _systemEnabledMeta = const VerificationMeta(
+    'systemEnabled',
+  );
+  @override
+  late final GeneratedColumn<bool> systemEnabled = GeneratedColumn<bool>(
+    'system_enabled',
+    aliasedName,
+    false,
+    type: DriftSqlType.bool,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'CHECK ("system_enabled" IN (0, 1))',
+    ),
+    defaultValue: const Constant(true),
+  );
+  static const VerificationMeta _telegramEnabledMeta = const VerificationMeta(
+    'telegramEnabled',
+  );
+  @override
+  late final GeneratedColumn<bool> telegramEnabled = GeneratedColumn<bool>(
+    'telegram_enabled',
+    aliasedName,
+    false,
+    type: DriftSqlType.bool,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'CHECK ("telegram_enabled" IN (0, 1))',
+    ),
+    defaultValue: const Constant(false),
+  );
+  static const VerificationMeta _emailEnabledMeta = const VerificationMeta(
+    'emailEnabled',
+  );
+  @override
+  late final GeneratedColumn<bool> emailEnabled = GeneratedColumn<bool>(
+    'email_enabled',
+    aliasedName,
+    false,
+    type: DriftSqlType.bool,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'CHECK ("email_enabled" IN (0, 1))',
+    ),
+    defaultValue: const Constant(false),
+  );
+  static const VerificationMeta _quietFromMinuteMeta = const VerificationMeta(
+    'quietFromMinute',
+  );
+  @override
+  late final GeneratedColumn<int> quietFromMinute = GeneratedColumn<int>(
+    'quiet_from_minute',
+    aliasedName,
+    true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _quietToMinuteMeta = const VerificationMeta(
+    'quietToMinute',
+  );
+  @override
+  late final GeneratedColumn<int> quietToMinute = GeneratedColumn<int>(
+    'quiet_to_minute',
+    aliasedName,
+    true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _updatedAtMeta = const VerificationMeta(
+    'updatedAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> updatedAt = GeneratedColumn<DateTime>(
+    'updated_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: true,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    profileId,
+    systemEnabled,
+    telegramEnabled,
+    emailEnabled,
+    quietFromMinute,
+    quietToMinute,
+    updatedAt,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'notification_prefs';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<NotificationPrefsRow> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('profile_id')) {
+      context.handle(
+        _profileIdMeta,
+        profileId.isAcceptableOrUnknown(data['profile_id']!, _profileIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_profileIdMeta);
+    }
+    if (data.containsKey('system_enabled')) {
+      context.handle(
+        _systemEnabledMeta,
+        systemEnabled.isAcceptableOrUnknown(
+          data['system_enabled']!,
+          _systemEnabledMeta,
+        ),
+      );
+    }
+    if (data.containsKey('telegram_enabled')) {
+      context.handle(
+        _telegramEnabledMeta,
+        telegramEnabled.isAcceptableOrUnknown(
+          data['telegram_enabled']!,
+          _telegramEnabledMeta,
+        ),
+      );
+    }
+    if (data.containsKey('email_enabled')) {
+      context.handle(
+        _emailEnabledMeta,
+        emailEnabled.isAcceptableOrUnknown(
+          data['email_enabled']!,
+          _emailEnabledMeta,
+        ),
+      );
+    }
+    if (data.containsKey('quiet_from_minute')) {
+      context.handle(
+        _quietFromMinuteMeta,
+        quietFromMinute.isAcceptableOrUnknown(
+          data['quiet_from_minute']!,
+          _quietFromMinuteMeta,
+        ),
+      );
+    }
+    if (data.containsKey('quiet_to_minute')) {
+      context.handle(
+        _quietToMinuteMeta,
+        quietToMinute.isAcceptableOrUnknown(
+          data['quiet_to_minute']!,
+          _quietToMinuteMeta,
+        ),
+      );
+    }
+    if (data.containsKey('updated_at')) {
+      context.handle(
+        _updatedAtMeta,
+        updatedAt.isAcceptableOrUnknown(data['updated_at']!, _updatedAtMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_updatedAtMeta);
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {profileId};
+  @override
+  NotificationPrefsRow map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return NotificationPrefsRow(
+      profileId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}profile_id'],
+      )!,
+      systemEnabled: attachedDatabase.typeMapping.read(
+        DriftSqlType.bool,
+        data['${effectivePrefix}system_enabled'],
+      )!,
+      telegramEnabled: attachedDatabase.typeMapping.read(
+        DriftSqlType.bool,
+        data['${effectivePrefix}telegram_enabled'],
+      )!,
+      emailEnabled: attachedDatabase.typeMapping.read(
+        DriftSqlType.bool,
+        data['${effectivePrefix}email_enabled'],
+      )!,
+      quietFromMinute: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}quiet_from_minute'],
+      ),
+      quietToMinute: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}quiet_to_minute'],
+      ),
+      updatedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}updated_at'],
+      )!,
+    );
+  }
+
+  @override
+  $NotificationPrefsTable createAlias(String alias) {
+    return $NotificationPrefsTable(attachedDatabase, alias);
+  }
+}
+
+class NotificationPrefsRow extends DataClass
+    implements Insertable<NotificationPrefsRow> {
+  final String profileId;
+  final bool systemEnabled;
+  final bool telegramEnabled;
+  final bool emailEnabled;
+
+  /// Minutes after local midnight; both null means no quiet hours.
+  final int? quietFromMinute;
+  final int? quietToMinute;
+  final DateTime updatedAt;
+  const NotificationPrefsRow({
+    required this.profileId,
+    required this.systemEnabled,
+    required this.telegramEnabled,
+    required this.emailEnabled,
+    this.quietFromMinute,
+    this.quietToMinute,
+    required this.updatedAt,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['profile_id'] = Variable<String>(profileId);
+    map['system_enabled'] = Variable<bool>(systemEnabled);
+    map['telegram_enabled'] = Variable<bool>(telegramEnabled);
+    map['email_enabled'] = Variable<bool>(emailEnabled);
+    if (!nullToAbsent || quietFromMinute != null) {
+      map['quiet_from_minute'] = Variable<int>(quietFromMinute);
+    }
+    if (!nullToAbsent || quietToMinute != null) {
+      map['quiet_to_minute'] = Variable<int>(quietToMinute);
+    }
+    map['updated_at'] = Variable<DateTime>(updatedAt);
+    return map;
+  }
+
+  NotificationPrefsCompanion toCompanion(bool nullToAbsent) {
+    return NotificationPrefsCompanion(
+      profileId: Value(profileId),
+      systemEnabled: Value(systemEnabled),
+      telegramEnabled: Value(telegramEnabled),
+      emailEnabled: Value(emailEnabled),
+      quietFromMinute: quietFromMinute == null && nullToAbsent
+          ? const Value.absent()
+          : Value(quietFromMinute),
+      quietToMinute: quietToMinute == null && nullToAbsent
+          ? const Value.absent()
+          : Value(quietToMinute),
+      updatedAt: Value(updatedAt),
+    );
+  }
+
+  factory NotificationPrefsRow.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return NotificationPrefsRow(
+      profileId: serializer.fromJson<String>(json['profileId']),
+      systemEnabled: serializer.fromJson<bool>(json['systemEnabled']),
+      telegramEnabled: serializer.fromJson<bool>(json['telegramEnabled']),
+      emailEnabled: serializer.fromJson<bool>(json['emailEnabled']),
+      quietFromMinute: serializer.fromJson<int?>(json['quietFromMinute']),
+      quietToMinute: serializer.fromJson<int?>(json['quietToMinute']),
+      updatedAt: serializer.fromJson<DateTime>(json['updatedAt']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'profileId': serializer.toJson<String>(profileId),
+      'systemEnabled': serializer.toJson<bool>(systemEnabled),
+      'telegramEnabled': serializer.toJson<bool>(telegramEnabled),
+      'emailEnabled': serializer.toJson<bool>(emailEnabled),
+      'quietFromMinute': serializer.toJson<int?>(quietFromMinute),
+      'quietToMinute': serializer.toJson<int?>(quietToMinute),
+      'updatedAt': serializer.toJson<DateTime>(updatedAt),
+    };
+  }
+
+  NotificationPrefsRow copyWith({
+    String? profileId,
+    bool? systemEnabled,
+    bool? telegramEnabled,
+    bool? emailEnabled,
+    Value<int?> quietFromMinute = const Value.absent(),
+    Value<int?> quietToMinute = const Value.absent(),
+    DateTime? updatedAt,
+  }) => NotificationPrefsRow(
+    profileId: profileId ?? this.profileId,
+    systemEnabled: systemEnabled ?? this.systemEnabled,
+    telegramEnabled: telegramEnabled ?? this.telegramEnabled,
+    emailEnabled: emailEnabled ?? this.emailEnabled,
+    quietFromMinute: quietFromMinute.present
+        ? quietFromMinute.value
+        : this.quietFromMinute,
+    quietToMinute: quietToMinute.present
+        ? quietToMinute.value
+        : this.quietToMinute,
+    updatedAt: updatedAt ?? this.updatedAt,
+  );
+  NotificationPrefsRow copyWithCompanion(NotificationPrefsCompanion data) {
+    return NotificationPrefsRow(
+      profileId: data.profileId.present ? data.profileId.value : this.profileId,
+      systemEnabled: data.systemEnabled.present
+          ? data.systemEnabled.value
+          : this.systemEnabled,
+      telegramEnabled: data.telegramEnabled.present
+          ? data.telegramEnabled.value
+          : this.telegramEnabled,
+      emailEnabled: data.emailEnabled.present
+          ? data.emailEnabled.value
+          : this.emailEnabled,
+      quietFromMinute: data.quietFromMinute.present
+          ? data.quietFromMinute.value
+          : this.quietFromMinute,
+      quietToMinute: data.quietToMinute.present
+          ? data.quietToMinute.value
+          : this.quietToMinute,
+      updatedAt: data.updatedAt.present ? data.updatedAt.value : this.updatedAt,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('NotificationPrefsRow(')
+          ..write('profileId: $profileId, ')
+          ..write('systemEnabled: $systemEnabled, ')
+          ..write('telegramEnabled: $telegramEnabled, ')
+          ..write('emailEnabled: $emailEnabled, ')
+          ..write('quietFromMinute: $quietFromMinute, ')
+          ..write('quietToMinute: $quietToMinute, ')
+          ..write('updatedAt: $updatedAt')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(
+    profileId,
+    systemEnabled,
+    telegramEnabled,
+    emailEnabled,
+    quietFromMinute,
+    quietToMinute,
+    updatedAt,
+  );
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is NotificationPrefsRow &&
+          other.profileId == this.profileId &&
+          other.systemEnabled == this.systemEnabled &&
+          other.telegramEnabled == this.telegramEnabled &&
+          other.emailEnabled == this.emailEnabled &&
+          other.quietFromMinute == this.quietFromMinute &&
+          other.quietToMinute == this.quietToMinute &&
+          other.updatedAt == this.updatedAt);
+}
+
+class NotificationPrefsCompanion extends UpdateCompanion<NotificationPrefsRow> {
+  final Value<String> profileId;
+  final Value<bool> systemEnabled;
+  final Value<bool> telegramEnabled;
+  final Value<bool> emailEnabled;
+  final Value<int?> quietFromMinute;
+  final Value<int?> quietToMinute;
+  final Value<DateTime> updatedAt;
+  final Value<int> rowid;
+  const NotificationPrefsCompanion({
+    this.profileId = const Value.absent(),
+    this.systemEnabled = const Value.absent(),
+    this.telegramEnabled = const Value.absent(),
+    this.emailEnabled = const Value.absent(),
+    this.quietFromMinute = const Value.absent(),
+    this.quietToMinute = const Value.absent(),
+    this.updatedAt = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  NotificationPrefsCompanion.insert({
+    required String profileId,
+    this.systemEnabled = const Value.absent(),
+    this.telegramEnabled = const Value.absent(),
+    this.emailEnabled = const Value.absent(),
+    this.quietFromMinute = const Value.absent(),
+    this.quietToMinute = const Value.absent(),
+    required DateTime updatedAt,
+    this.rowid = const Value.absent(),
+  }) : profileId = Value(profileId),
+       updatedAt = Value(updatedAt);
+  static Insertable<NotificationPrefsRow> custom({
+    Expression<String>? profileId,
+    Expression<bool>? systemEnabled,
+    Expression<bool>? telegramEnabled,
+    Expression<bool>? emailEnabled,
+    Expression<int>? quietFromMinute,
+    Expression<int>? quietToMinute,
+    Expression<DateTime>? updatedAt,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (profileId != null) 'profile_id': profileId,
+      if (systemEnabled != null) 'system_enabled': systemEnabled,
+      if (telegramEnabled != null) 'telegram_enabled': telegramEnabled,
+      if (emailEnabled != null) 'email_enabled': emailEnabled,
+      if (quietFromMinute != null) 'quiet_from_minute': quietFromMinute,
+      if (quietToMinute != null) 'quiet_to_minute': quietToMinute,
+      if (updatedAt != null) 'updated_at': updatedAt,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  NotificationPrefsCompanion copyWith({
+    Value<String>? profileId,
+    Value<bool>? systemEnabled,
+    Value<bool>? telegramEnabled,
+    Value<bool>? emailEnabled,
+    Value<int?>? quietFromMinute,
+    Value<int?>? quietToMinute,
+    Value<DateTime>? updatedAt,
+    Value<int>? rowid,
+  }) {
+    return NotificationPrefsCompanion(
+      profileId: profileId ?? this.profileId,
+      systemEnabled: systemEnabled ?? this.systemEnabled,
+      telegramEnabled: telegramEnabled ?? this.telegramEnabled,
+      emailEnabled: emailEnabled ?? this.emailEnabled,
+      quietFromMinute: quietFromMinute ?? this.quietFromMinute,
+      quietToMinute: quietToMinute ?? this.quietToMinute,
+      updatedAt: updatedAt ?? this.updatedAt,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (profileId.present) {
+      map['profile_id'] = Variable<String>(profileId.value);
+    }
+    if (systemEnabled.present) {
+      map['system_enabled'] = Variable<bool>(systemEnabled.value);
+    }
+    if (telegramEnabled.present) {
+      map['telegram_enabled'] = Variable<bool>(telegramEnabled.value);
+    }
+    if (emailEnabled.present) {
+      map['email_enabled'] = Variable<bool>(emailEnabled.value);
+    }
+    if (quietFromMinute.present) {
+      map['quiet_from_minute'] = Variable<int>(quietFromMinute.value);
+    }
+    if (quietToMinute.present) {
+      map['quiet_to_minute'] = Variable<int>(quietToMinute.value);
+    }
+    if (updatedAt.present) {
+      map['updated_at'] = Variable<DateTime>(updatedAt.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('NotificationPrefsCompanion(')
+          ..write('profileId: $profileId, ')
+          ..write('systemEnabled: $systemEnabled, ')
+          ..write('telegramEnabled: $telegramEnabled, ')
+          ..write('emailEnabled: $emailEnabled, ')
+          ..write('quietFromMinute: $quietFromMinute, ')
+          ..write('quietToMinute: $quietToMinute, ')
+          ..write('updatedAt: $updatedAt, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
+class $ProviderUsageTable extends ProviderUsage
+    with TableInfo<$ProviderUsageTable, ProviderUsageRow> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $ProviderUsageTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _providerIdMeta = const VerificationMeta(
+    'providerId',
+  );
+  @override
+  late final GeneratedColumn<String> providerId = GeneratedColumn<String>(
+    'provider_id',
+    aliasedName,
+    false,
+    additionalChecks: GeneratedColumn.checkTextLength(
+      minTextLength: 2,
+      maxTextLength: 32,
+    ),
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _utcDayMeta = const VerificationMeta('utcDay');
+  @override
+  late final GeneratedColumn<String> utcDay = GeneratedColumn<String>(
+    'utc_day',
+    aliasedName,
+    false,
+    additionalChecks: GeneratedColumn.checkTextLength(
+      minTextLength: 10,
+      maxTextLength: 10,
+    ),
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _callsMeta = const VerificationMeta('calls');
+  @override
+  late final GeneratedColumn<int> calls = GeneratedColumn<int>(
+    'calls',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [providerId, utcDay, calls];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'provider_usage';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<ProviderUsageRow> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('provider_id')) {
+      context.handle(
+        _providerIdMeta,
+        providerId.isAcceptableOrUnknown(data['provider_id']!, _providerIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_providerIdMeta);
+    }
+    if (data.containsKey('utc_day')) {
+      context.handle(
+        _utcDayMeta,
+        utcDay.isAcceptableOrUnknown(data['utc_day']!, _utcDayMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_utcDayMeta);
+    }
+    if (data.containsKey('calls')) {
+      context.handle(
+        _callsMeta,
+        calls.isAcceptableOrUnknown(data['calls']!, _callsMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_callsMeta);
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {providerId, utcDay};
+  @override
+  ProviderUsageRow map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return ProviderUsageRow(
+      providerId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}provider_id'],
+      )!,
+      utcDay: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}utc_day'],
+      )!,
+      calls: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}calls'],
+      )!,
+    );
+  }
+
+  @override
+  $ProviderUsageTable createAlias(String alias) {
+    return $ProviderUsageTable(attachedDatabase, alias);
+  }
+}
+
+class ProviderUsageRow extends DataClass
+    implements Insertable<ProviderUsageRow> {
+  final String providerId;
+  final String utcDay;
+  final int calls;
+  const ProviderUsageRow({
+    required this.providerId,
+    required this.utcDay,
+    required this.calls,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['provider_id'] = Variable<String>(providerId);
+    map['utc_day'] = Variable<String>(utcDay);
+    map['calls'] = Variable<int>(calls);
+    return map;
+  }
+
+  ProviderUsageCompanion toCompanion(bool nullToAbsent) {
+    return ProviderUsageCompanion(
+      providerId: Value(providerId),
+      utcDay: Value(utcDay),
+      calls: Value(calls),
+    );
+  }
+
+  factory ProviderUsageRow.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return ProviderUsageRow(
+      providerId: serializer.fromJson<String>(json['providerId']),
+      utcDay: serializer.fromJson<String>(json['utcDay']),
+      calls: serializer.fromJson<int>(json['calls']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'providerId': serializer.toJson<String>(providerId),
+      'utcDay': serializer.toJson<String>(utcDay),
+      'calls': serializer.toJson<int>(calls),
+    };
+  }
+
+  ProviderUsageRow copyWith({String? providerId, String? utcDay, int? calls}) =>
+      ProviderUsageRow(
+        providerId: providerId ?? this.providerId,
+        utcDay: utcDay ?? this.utcDay,
+        calls: calls ?? this.calls,
+      );
+  ProviderUsageRow copyWithCompanion(ProviderUsageCompanion data) {
+    return ProviderUsageRow(
+      providerId: data.providerId.present
+          ? data.providerId.value
+          : this.providerId,
+      utcDay: data.utcDay.present ? data.utcDay.value : this.utcDay,
+      calls: data.calls.present ? data.calls.value : this.calls,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('ProviderUsageRow(')
+          ..write('providerId: $providerId, ')
+          ..write('utcDay: $utcDay, ')
+          ..write('calls: $calls')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(providerId, utcDay, calls);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is ProviderUsageRow &&
+          other.providerId == this.providerId &&
+          other.utcDay == this.utcDay &&
+          other.calls == this.calls);
+}
+
+class ProviderUsageCompanion extends UpdateCompanion<ProviderUsageRow> {
+  final Value<String> providerId;
+  final Value<String> utcDay;
+  final Value<int> calls;
+  final Value<int> rowid;
+  const ProviderUsageCompanion({
+    this.providerId = const Value.absent(),
+    this.utcDay = const Value.absent(),
+    this.calls = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  ProviderUsageCompanion.insert({
+    required String providerId,
+    required String utcDay,
+    required int calls,
+    this.rowid = const Value.absent(),
+  }) : providerId = Value(providerId),
+       utcDay = Value(utcDay),
+       calls = Value(calls);
+  static Insertable<ProviderUsageRow> custom({
+    Expression<String>? providerId,
+    Expression<String>? utcDay,
+    Expression<int>? calls,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (providerId != null) 'provider_id': providerId,
+      if (utcDay != null) 'utc_day': utcDay,
+      if (calls != null) 'calls': calls,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  ProviderUsageCompanion copyWith({
+    Value<String>? providerId,
+    Value<String>? utcDay,
+    Value<int>? calls,
+    Value<int>? rowid,
+  }) {
+    return ProviderUsageCompanion(
+      providerId: providerId ?? this.providerId,
+      utcDay: utcDay ?? this.utcDay,
+      calls: calls ?? this.calls,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (providerId.present) {
+      map['provider_id'] = Variable<String>(providerId.value);
+    }
+    if (utcDay.present) {
+      map['utc_day'] = Variable<String>(utcDay.value);
+    }
+    if (calls.present) {
+      map['calls'] = Variable<int>(calls.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('ProviderUsageCompanion(')
+          ..write('providerId: $providerId, ')
+          ..write('utcDay: $utcDay, ')
+          ..write('calls: $calls, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
+class $SyncQueueTable extends SyncQueue
+    with TableInfo<$SyncQueueTable, SyncQueueRow> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $SyncQueueTable(this.attachedDatabase, [this._alias]);
+  @override
+  late final GeneratedColumnWithTypeConverter<SyncEntity, String> entity =
+      GeneratedColumn<String>(
+        'entity',
+        aliasedName,
+        false,
+        type: DriftSqlType.string,
+        requiredDuringInsert: true,
+      ).withConverter<SyncEntity>($SyncQueueTable.$converterentity);
+  static const VerificationMeta _entityIdMeta = const VerificationMeta(
+    'entityId',
+  );
+  @override
+  late final GeneratedColumn<String> entityId = GeneratedColumn<String>(
+    'entity_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _profileIdMeta = const VerificationMeta(
+    'profileId',
+  );
+  @override
+  late final GeneratedColumn<String> profileId = GeneratedColumn<String>(
+    'profile_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'REFERENCES profiles (id) ON DELETE CASCADE',
+    ),
+  );
+  @override
+  late final GeneratedColumnWithTypeConverter<SyncOperation, String> operation =
+      GeneratedColumn<String>(
+        'operation',
+        aliasedName,
+        false,
+        type: DriftSqlType.string,
+        requiredDuringInsert: true,
+      ).withConverter<SyncOperation>($SyncQueueTable.$converteroperation);
+  static const VerificationMeta _changedAtMeta = const VerificationMeta(
+    'changedAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> changedAt = GeneratedColumn<DateTime>(
+    'changed_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: true,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    entity,
+    entityId,
+    profileId,
+    operation,
+    changedAt,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'sync_queue';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<SyncQueueRow> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('entity_id')) {
+      context.handle(
+        _entityIdMeta,
+        entityId.isAcceptableOrUnknown(data['entity_id']!, _entityIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_entityIdMeta);
+    }
+    if (data.containsKey('profile_id')) {
+      context.handle(
+        _profileIdMeta,
+        profileId.isAcceptableOrUnknown(data['profile_id']!, _profileIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_profileIdMeta);
+    }
+    if (data.containsKey('changed_at')) {
+      context.handle(
+        _changedAtMeta,
+        changedAt.isAcceptableOrUnknown(data['changed_at']!, _changedAtMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_changedAtMeta);
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {entity, entityId};
+  @override
+  SyncQueueRow map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return SyncQueueRow(
+      entity: $SyncQueueTable.$converterentity.fromSql(
+        attachedDatabase.typeMapping.read(
+          DriftSqlType.string,
+          data['${effectivePrefix}entity'],
+        )!,
+      ),
+      entityId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}entity_id'],
+      )!,
+      profileId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}profile_id'],
+      )!,
+      operation: $SyncQueueTable.$converteroperation.fromSql(
+        attachedDatabase.typeMapping.read(
+          DriftSqlType.string,
+          data['${effectivePrefix}operation'],
+        )!,
+      ),
+      changedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}changed_at'],
+      )!,
+    );
+  }
+
+  @override
+  $SyncQueueTable createAlias(String alias) {
+    return $SyncQueueTable(attachedDatabase, alias);
+  }
+
+  static JsonTypeConverter2<SyncEntity, String, String> $converterentity =
+      const EnumNameConverter<SyncEntity>(SyncEntity.values);
+  static JsonTypeConverter2<SyncOperation, String, String> $converteroperation =
+      const EnumNameConverter<SyncOperation>(SyncOperation.values);
+}
+
+class SyncQueueRow extends DataClass implements Insertable<SyncQueueRow> {
+  final SyncEntity entity;
+  final String entityId;
+  final String profileId;
+  final SyncOperation operation;
+  final DateTime changedAt;
+  const SyncQueueRow({
+    required this.entity,
+    required this.entityId,
+    required this.profileId,
+    required this.operation,
+    required this.changedAt,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    {
+      map['entity'] = Variable<String>(
+        $SyncQueueTable.$converterentity.toSql(entity),
+      );
+    }
+    map['entity_id'] = Variable<String>(entityId);
+    map['profile_id'] = Variable<String>(profileId);
+    {
+      map['operation'] = Variable<String>(
+        $SyncQueueTable.$converteroperation.toSql(operation),
+      );
+    }
+    map['changed_at'] = Variable<DateTime>(changedAt);
+    return map;
+  }
+
+  SyncQueueCompanion toCompanion(bool nullToAbsent) {
+    return SyncQueueCompanion(
+      entity: Value(entity),
+      entityId: Value(entityId),
+      profileId: Value(profileId),
+      operation: Value(operation),
+      changedAt: Value(changedAt),
+    );
+  }
+
+  factory SyncQueueRow.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return SyncQueueRow(
+      entity: $SyncQueueTable.$converterentity.fromJson(
+        serializer.fromJson<String>(json['entity']),
+      ),
+      entityId: serializer.fromJson<String>(json['entityId']),
+      profileId: serializer.fromJson<String>(json['profileId']),
+      operation: $SyncQueueTable.$converteroperation.fromJson(
+        serializer.fromJson<String>(json['operation']),
+      ),
+      changedAt: serializer.fromJson<DateTime>(json['changedAt']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'entity': serializer.toJson<String>(
+        $SyncQueueTable.$converterentity.toJson(entity),
+      ),
+      'entityId': serializer.toJson<String>(entityId),
+      'profileId': serializer.toJson<String>(profileId),
+      'operation': serializer.toJson<String>(
+        $SyncQueueTable.$converteroperation.toJson(operation),
+      ),
+      'changedAt': serializer.toJson<DateTime>(changedAt),
+    };
+  }
+
+  SyncQueueRow copyWith({
+    SyncEntity? entity,
+    String? entityId,
+    String? profileId,
+    SyncOperation? operation,
+    DateTime? changedAt,
+  }) => SyncQueueRow(
+    entity: entity ?? this.entity,
+    entityId: entityId ?? this.entityId,
+    profileId: profileId ?? this.profileId,
+    operation: operation ?? this.operation,
+    changedAt: changedAt ?? this.changedAt,
+  );
+  SyncQueueRow copyWithCompanion(SyncQueueCompanion data) {
+    return SyncQueueRow(
+      entity: data.entity.present ? data.entity.value : this.entity,
+      entityId: data.entityId.present ? data.entityId.value : this.entityId,
+      profileId: data.profileId.present ? data.profileId.value : this.profileId,
+      operation: data.operation.present ? data.operation.value : this.operation,
+      changedAt: data.changedAt.present ? data.changedAt.value : this.changedAt,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('SyncQueueRow(')
+          ..write('entity: $entity, ')
+          ..write('entityId: $entityId, ')
+          ..write('profileId: $profileId, ')
+          ..write('operation: $operation, ')
+          ..write('changedAt: $changedAt')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode =>
+      Object.hash(entity, entityId, profileId, operation, changedAt);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is SyncQueueRow &&
+          other.entity == this.entity &&
+          other.entityId == this.entityId &&
+          other.profileId == this.profileId &&
+          other.operation == this.operation &&
+          other.changedAt == this.changedAt);
+}
+
+class SyncQueueCompanion extends UpdateCompanion<SyncQueueRow> {
+  final Value<SyncEntity> entity;
+  final Value<String> entityId;
+  final Value<String> profileId;
+  final Value<SyncOperation> operation;
+  final Value<DateTime> changedAt;
+  final Value<int> rowid;
+  const SyncQueueCompanion({
+    this.entity = const Value.absent(),
+    this.entityId = const Value.absent(),
+    this.profileId = const Value.absent(),
+    this.operation = const Value.absent(),
+    this.changedAt = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  SyncQueueCompanion.insert({
+    required SyncEntity entity,
+    required String entityId,
+    required String profileId,
+    required SyncOperation operation,
+    required DateTime changedAt,
+    this.rowid = const Value.absent(),
+  }) : entity = Value(entity),
+       entityId = Value(entityId),
+       profileId = Value(profileId),
+       operation = Value(operation),
+       changedAt = Value(changedAt);
+  static Insertable<SyncQueueRow> custom({
+    Expression<String>? entity,
+    Expression<String>? entityId,
+    Expression<String>? profileId,
+    Expression<String>? operation,
+    Expression<DateTime>? changedAt,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (entity != null) 'entity': entity,
+      if (entityId != null) 'entity_id': entityId,
+      if (profileId != null) 'profile_id': profileId,
+      if (operation != null) 'operation': operation,
+      if (changedAt != null) 'changed_at': changedAt,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  SyncQueueCompanion copyWith({
+    Value<SyncEntity>? entity,
+    Value<String>? entityId,
+    Value<String>? profileId,
+    Value<SyncOperation>? operation,
+    Value<DateTime>? changedAt,
+    Value<int>? rowid,
+  }) {
+    return SyncQueueCompanion(
+      entity: entity ?? this.entity,
+      entityId: entityId ?? this.entityId,
+      profileId: profileId ?? this.profileId,
+      operation: operation ?? this.operation,
+      changedAt: changedAt ?? this.changedAt,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (entity.present) {
+      map['entity'] = Variable<String>(
+        $SyncQueueTable.$converterentity.toSql(entity.value),
+      );
+    }
+    if (entityId.present) {
+      map['entity_id'] = Variable<String>(entityId.value);
+    }
+    if (profileId.present) {
+      map['profile_id'] = Variable<String>(profileId.value);
+    }
+    if (operation.present) {
+      map['operation'] = Variable<String>(
+        $SyncQueueTable.$converteroperation.toSql(operation.value),
+      );
+    }
+    if (changedAt.present) {
+      map['changed_at'] = Variable<DateTime>(changedAt.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('SyncQueueCompanion(')
+          ..write('entity: $entity, ')
+          ..write('entityId: $entityId, ')
+          ..write('profileId: $profileId, ')
+          ..write('operation: $operation, ')
+          ..write('changedAt: $changedAt, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
+class $DeviceStateTable extends DeviceState
+    with TableInfo<$DeviceStateTable, DeviceStateRow> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $DeviceStateTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _keyMeta = const VerificationMeta('key');
+  @override
+  late final GeneratedColumn<String> key = GeneratedColumn<String>(
+    'key',
+    aliasedName,
+    false,
+    additionalChecks: GeneratedColumn.checkTextLength(
+      minTextLength: 1,
+      maxTextLength: 64,
+    ),
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _valueMeta = const VerificationMeta('value');
+  @override
+  late final GeneratedColumn<String> value = GeneratedColumn<String>(
+    'value',
+    aliasedName,
+    false,
+    additionalChecks: GeneratedColumn.checkTextLength(maxTextLength: 2000),
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [key, value];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'device_state';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<DeviceStateRow> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('key')) {
+      context.handle(
+        _keyMeta,
+        key.isAcceptableOrUnknown(data['key']!, _keyMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_keyMeta);
+    }
+    if (data.containsKey('value')) {
+      context.handle(
+        _valueMeta,
+        value.isAcceptableOrUnknown(data['value']!, _valueMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_valueMeta);
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {key};
+  @override
+  DeviceStateRow map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return DeviceStateRow(
+      key: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}key'],
+      )!,
+      value: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}value'],
+      )!,
+    );
+  }
+
+  @override
+  $DeviceStateTable createAlias(String alias) {
+    return $DeviceStateTable(attachedDatabase, alias);
+  }
+}
+
+class DeviceStateRow extends DataClass implements Insertable<DeviceStateRow> {
+  final String key;
+  final String value;
+  const DeviceStateRow({required this.key, required this.value});
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['key'] = Variable<String>(key);
+    map['value'] = Variable<String>(value);
+    return map;
+  }
+
+  DeviceStateCompanion toCompanion(bool nullToAbsent) {
+    return DeviceStateCompanion(key: Value(key), value: Value(value));
+  }
+
+  factory DeviceStateRow.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return DeviceStateRow(
+      key: serializer.fromJson<String>(json['key']),
+      value: serializer.fromJson<String>(json['value']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'key': serializer.toJson<String>(key),
+      'value': serializer.toJson<String>(value),
+    };
+  }
+
+  DeviceStateRow copyWith({String? key, String? value}) =>
+      DeviceStateRow(key: key ?? this.key, value: value ?? this.value);
+  DeviceStateRow copyWithCompanion(DeviceStateCompanion data) {
+    return DeviceStateRow(
+      key: data.key.present ? data.key.value : this.key,
+      value: data.value.present ? data.value.value : this.value,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('DeviceStateRow(')
+          ..write('key: $key, ')
+          ..write('value: $value')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(key, value);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is DeviceStateRow &&
+          other.key == this.key &&
+          other.value == this.value);
+}
+
+class DeviceStateCompanion extends UpdateCompanion<DeviceStateRow> {
+  final Value<String> key;
+  final Value<String> value;
+  final Value<int> rowid;
+  const DeviceStateCompanion({
+    this.key = const Value.absent(),
+    this.value = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  DeviceStateCompanion.insert({
+    required String key,
+    required String value,
+    this.rowid = const Value.absent(),
+  }) : key = Value(key),
+       value = Value(value);
+  static Insertable<DeviceStateRow> custom({
+    Expression<String>? key,
+    Expression<String>? value,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (key != null) 'key': key,
+      if (value != null) 'value': value,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  DeviceStateCompanion copyWith({
+    Value<String>? key,
+    Value<String>? value,
+    Value<int>? rowid,
+  }) {
+    return DeviceStateCompanion(
+      key: key ?? this.key,
+      value: value ?? this.value,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (key.present) {
+      map['key'] = Variable<String>(key.value);
+    }
+    if (value.present) {
+      map['value'] = Variable<String>(value.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('DeviceStateCompanion(')
+          ..write('key: $key, ')
+          ..write('value: $value, ')
           ..write('rowid: $rowid')
           ..write(')'))
         .toString();
@@ -6191,6 +7845,11 @@ abstract class _$AppDatabase extends GeneratedDatabase {
   );
   late final $NotificationDeliveriesTable notificationDeliveries =
       $NotificationDeliveriesTable(this);
+  late final $NotificationPrefsTable notificationPrefs =
+      $NotificationPrefsTable(this);
+  late final $ProviderUsageTable providerUsage = $ProviderUsageTable(this);
+  late final $SyncQueueTable syncQueue = $SyncQueueTable(this);
+  late final $DeviceStateTable deviceState = $DeviceStateTable(this);
   late final $AirportsTable airports = $AirportsTable(this);
   late final $ExchangeRateSnapshotsTable exchangeRateSnapshots =
       $ExchangeRateSnapshotsTable(this);
@@ -6230,6 +7889,10 @@ abstract class _$AppDatabase extends GeneratedDatabase {
     priceObservations,
     thresholdStates,
     notificationDeliveries,
+    notificationPrefs,
+    providerUsage,
+    syncQueue,
+    deviceState,
     airports,
     exchangeRateSnapshots,
     exchangeRates,
@@ -6297,6 +7960,20 @@ abstract class _$AppDatabase extends GeneratedDatabase {
         limitUpdateKind: UpdateKind.delete,
       ),
       result: [TableUpdate('notification_deliveries', kind: UpdateKind.update)],
+    ),
+    WritePropagation(
+      on: TableUpdateQuery.onTableName(
+        'profiles',
+        limitUpdateKind: UpdateKind.delete,
+      ),
+      result: [TableUpdate('notification_prefs', kind: UpdateKind.delete)],
+    ),
+    WritePropagation(
+      on: TableUpdateQuery.onTableName(
+        'profiles',
+        limitUpdateKind: UpdateKind.delete,
+      ),
+      result: [TableUpdate('sync_queue', kind: UpdateKind.delete)],
     ),
     WritePropagation(
       on: TableUpdateQuery.onTableName(
@@ -6397,6 +8074,48 @@ final class $$ProfilesTableReferences
     final cache = $_typedResult.readTableOrNull(
       _notificationDeliveriesRefsTable($_db),
     );
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: cache),
+    );
+  }
+
+  static MultiTypedResultKey<
+    $NotificationPrefsTable,
+    List<NotificationPrefsRow>
+  >
+  _notificationPrefsRefsTable(_$AppDatabase db) =>
+      MultiTypedResultKey.fromTable(
+        db.notificationPrefs,
+        aliasName: 'profiles__id__notification_prefs__profile_id',
+      );
+
+  $$NotificationPrefsTableProcessedTableManager get notificationPrefsRefs {
+    final manager = $$NotificationPrefsTableTableManager(
+      $_db,
+      $_db.notificationPrefs,
+    ).filter((f) => f.profileId.id.sqlEquals($_itemColumn<String>('id')!));
+
+    final cache = $_typedResult.readTableOrNull(
+      _notificationPrefsRefsTable($_db),
+    );
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: cache),
+    );
+  }
+
+  static MultiTypedResultKey<$SyncQueueTable, List<SyncQueueRow>>
+  _syncQueueRefsTable(_$AppDatabase db) => MultiTypedResultKey.fromTable(
+    db.syncQueue,
+    aliasName: 'profiles__id__sync_queue__profile_id',
+  );
+
+  $$SyncQueueTableProcessedTableManager get syncQueueRefs {
+    final manager = $$SyncQueueTableTableManager(
+      $_db,
+      $_db.syncQueue,
+    ).filter((f) => f.profileId.id.sqlEquals($_itemColumn<String>('id')!));
+
+    final cache = $_typedResult.readTableOrNull(_syncQueueRefsTable($_db));
     return ProcessedTableManager(
       manager.$state.copyWith(prefetchedData: cache),
     );
@@ -6531,6 +8250,56 @@ class $$ProfilesTableFilterComposer
                     $removeJoinBuilderFromRootComposer,
               ),
         );
+    return f(composer);
+  }
+
+  Expression<bool> notificationPrefsRefs(
+    Expression<bool> Function($$NotificationPrefsTableFilterComposer f) f,
+  ) {
+    final $$NotificationPrefsTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.id,
+      referencedTable: $db.notificationPrefs,
+      getReferencedColumn: (t) => t.profileId,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$NotificationPrefsTableFilterComposer(
+            $db: $db,
+            $table: $db.notificationPrefs,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return f(composer);
+  }
+
+  Expression<bool> syncQueueRefs(
+    Expression<bool> Function($$SyncQueueTableFilterComposer f) f,
+  ) {
+    final $$SyncQueueTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.id,
+      referencedTable: $db.syncQueue,
+      getReferencedColumn: (t) => t.profileId,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$SyncQueueTableFilterComposer(
+            $db: $db,
+            $table: $db.syncQueue,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
     return f(composer);
   }
 }
@@ -6708,6 +8477,57 @@ class $$ProfilesTableAnnotationComposer
         );
     return f(composer);
   }
+
+  Expression<T> notificationPrefsRefs<T extends Object>(
+    Expression<T> Function($$NotificationPrefsTableAnnotationComposer a) f,
+  ) {
+    final $$NotificationPrefsTableAnnotationComposer composer =
+        $composerBuilder(
+          composer: this,
+          getCurrentColumn: (t) => t.id,
+          referencedTable: $db.notificationPrefs,
+          getReferencedColumn: (t) => t.profileId,
+          builder:
+              (
+                joinBuilder, {
+                $addJoinBuilderToRootComposer,
+                $removeJoinBuilderFromRootComposer,
+              }) => $$NotificationPrefsTableAnnotationComposer(
+                $db: $db,
+                $table: $db.notificationPrefs,
+                $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+                joinBuilder: joinBuilder,
+                $removeJoinBuilderFromRootComposer:
+                    $removeJoinBuilderFromRootComposer,
+              ),
+        );
+    return f(composer);
+  }
+
+  Expression<T> syncQueueRefs<T extends Object>(
+    Expression<T> Function($$SyncQueueTableAnnotationComposer a) f,
+  ) {
+    final $$SyncQueueTableAnnotationComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.id,
+      referencedTable: $db.syncQueue,
+      getReferencedColumn: (t) => t.profileId,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$SyncQueueTableAnnotationComposer(
+            $db: $db,
+            $table: $db.syncQueue,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return f(composer);
+  }
 }
 
 class $$ProfilesTableTableManager
@@ -6727,6 +8547,8 @@ class $$ProfilesTableTableManager
             bool watchesRefs,
             bool priceObservationsRefs,
             bool notificationDeliveriesRefs,
+            bool notificationPrefsRefs,
+            bool syncQueueRefs,
           })
         > {
   $$ProfilesTableTableManager(_$AppDatabase db, $ProfilesTable table)
@@ -6801,6 +8623,8 @@ class $$ProfilesTableTableManager
                 watchesRefs = false,
                 priceObservationsRefs = false,
                 notificationDeliveriesRefs = false,
+                notificationPrefsRefs = false,
+                syncQueueRefs = false,
               }) {
                 return PrefetchHooks(
                   db: db,
@@ -6808,6 +8632,8 @@ class $$ProfilesTableTableManager
                     if (watchesRefs) db.watches,
                     if (priceObservationsRefs) db.priceObservations,
                     if (notificationDeliveriesRefs) db.notificationDeliveries,
+                    if (notificationPrefsRefs) db.notificationPrefs,
+                    if (syncQueueRefs) db.syncQueue,
                   ],
                   addJoins: null,
                   getPrefetchedDataCallback: (items) async {
@@ -6872,6 +8698,46 @@ class $$ProfilesTableTableManager
                           referencedColumn: 'profile_id',
                           typedResults: items,
                         ),
+                      if (notificationPrefsRefs)
+                        await $_getPrefetchedDataByColumns<
+                          ProfileRow,
+                          $ProfilesTable,
+                          NotificationPrefsRow,
+                          $NotificationPrefsTable
+                        >(
+                          currentTable: table,
+                          referencedTable: $$ProfilesTableReferences
+                              ._notificationPrefsRefsTable(db),
+                          managerFromTypedResult: (p0) =>
+                              $$ProfilesTableReferences(
+                                db,
+                                table,
+                                p0,
+                              ).notificationPrefsRefs,
+                          currentColumn: 'id',
+                          referencedColumn: 'profile_id',
+                          typedResults: items,
+                        ),
+                      if (syncQueueRefs)
+                        await $_getPrefetchedDataByColumns<
+                          ProfileRow,
+                          $ProfilesTable,
+                          SyncQueueRow,
+                          $SyncQueueTable
+                        >(
+                          currentTable: table,
+                          referencedTable: $$ProfilesTableReferences
+                              ._syncQueueRefsTable(db),
+                          managerFromTypedResult: (p0) =>
+                              $$ProfilesTableReferences(
+                                db,
+                                table,
+                                p0,
+                              ).syncQueueRefs,
+                          currentColumn: 'id',
+                          referencedColumn: 'profile_id',
+                          typedResults: items,
+                        ),
                     ];
                   },
                 );
@@ -6896,6 +8762,8 @@ typedef $$ProfilesTableProcessedTableManager =
         bool watchesRefs,
         bool priceObservationsRefs,
         bool notificationDeliveriesRefs,
+        bool notificationPrefsRefs,
+        bool syncQueueRefs,
       })
     >;
 typedef $$WatchesTableCreateCompanionBuilder = WatchesCompanion Function({
@@ -8371,6 +10239,9 @@ typedef $$PriceObservationsTableCreateCompanionBuilder =
       required String currency,
       required int passengerCount,
       required PriceCompleteness completeness,
+      required PriceNature nature,
+      Value<int?> ageUncertaintyMinutes,
+      Value<bool> isGroupEstimate,
       required int outboundStops,
       Value<int?> inboundStops,
       required DateTime departureAt,
@@ -8395,6 +10266,9 @@ typedef $$PriceObservationsTableUpdateCompanionBuilder =
       Value<String> currency,
       Value<int> passengerCount,
       Value<PriceCompleteness> completeness,
+      Value<PriceNature> nature,
+      Value<int?> ageUncertaintyMinutes,
+      Value<bool> isGroupEstimate,
       Value<int> outboundStops,
       Value<int?> inboundStops,
       Value<DateTime> departureAt,
@@ -8532,6 +10406,22 @@ class $$PriceObservationsTableFilterComposer
   get completeness => $composableBuilder(
     column: $table.completeness,
     builder: (column) => ColumnWithTypeConverterFilters(column),
+  );
+
+  ColumnWithTypeConverterFilters<PriceNature, PriceNature, String> get nature =>
+      $composableBuilder(
+        column: $table.nature,
+        builder: (column) => ColumnWithTypeConverterFilters(column),
+      );
+
+  ColumnFilters<int> get ageUncertaintyMinutes => $composableBuilder(
+    column: $table.ageUncertaintyMinutes,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<bool> get isGroupEstimate => $composableBuilder(
+    column: $table.isGroupEstimate,
+    builder: (column) => ColumnFilters(column),
   );
 
   ColumnFilters<int> get outboundStops => $composableBuilder(
@@ -8706,6 +10596,21 @@ class $$PriceObservationsTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<String> get nature => $composableBuilder(
+    column: $table.nature,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get ageUncertaintyMinutes => $composableBuilder(
+    column: $table.ageUncertaintyMinutes,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<bool> get isGroupEstimate => $composableBuilder(
+    column: $table.isGroupEstimate,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   ColumnOrderings<int> get outboundStops => $composableBuilder(
     column: $table.outboundStops,
     builder: (column) => ColumnOrderings(column),
@@ -8844,6 +10749,19 @@ class $$PriceObservationsTableAnnotationComposer
   GeneratedColumnWithTypeConverter<PriceCompleteness, String>
   get completeness => $composableBuilder(
     column: $table.completeness,
+    builder: (column) => column,
+  );
+
+  GeneratedColumnWithTypeConverter<PriceNature, String> get nature =>
+      $composableBuilder(column: $table.nature, builder: (column) => column);
+
+  GeneratedColumn<int> get ageUncertaintyMinutes => $composableBuilder(
+    column: $table.ageUncertaintyMinutes,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<bool> get isGroupEstimate => $composableBuilder(
+    column: $table.isGroupEstimate,
     builder: (column) => column,
   );
 
@@ -9003,6 +10921,9 @@ class $$PriceObservationsTableTableManager
                 Value<String> currency = const Value.absent(),
                 Value<int> passengerCount = const Value.absent(),
                 Value<PriceCompleteness> completeness = const Value.absent(),
+                Value<PriceNature> nature = const Value.absent(),
+                Value<int?> ageUncertaintyMinutes = const Value.absent(),
+                Value<bool> isGroupEstimate = const Value.absent(),
                 Value<int> outboundStops = const Value.absent(),
                 Value<int?> inboundStops = const Value.absent(),
                 Value<DateTime> departureAt = const Value.absent(),
@@ -9025,6 +10946,9 @@ class $$PriceObservationsTableTableManager
                 currency: currency,
                 passengerCount: passengerCount,
                 completeness: completeness,
+                nature: nature,
+                ageUncertaintyMinutes: ageUncertaintyMinutes,
+                isGroupEstimate: isGroupEstimate,
                 outboundStops: outboundStops,
                 inboundStops: inboundStops,
                 departureAt: departureAt,
@@ -9049,6 +10973,9 @@ class $$PriceObservationsTableTableManager
                 required String currency,
                 required int passengerCount,
                 required PriceCompleteness completeness,
+                required PriceNature nature,
+                Value<int?> ageUncertaintyMinutes = const Value.absent(),
+                Value<bool> isGroupEstimate = const Value.absent(),
                 required int outboundStops,
                 Value<int?> inboundStops = const Value.absent(),
                 required DateTime departureAt,
@@ -9071,6 +10998,9 @@ class $$PriceObservationsTableTableManager
                 currency: currency,
                 passengerCount: passengerCount,
                 completeness: completeness,
+                nature: nature,
+                ageUncertaintyMinutes: ageUncertaintyMinutes,
+                isGroupEstimate: isGroupEstimate,
                 outboundStops: outboundStops,
                 inboundStops: inboundStops,
                 departureAt: departureAt,
@@ -9550,6 +11480,8 @@ typedef $$NotificationDeliveriesTableCreateCompanionBuilder =
       required NotificationChannel channel,
       required String idempotencyKey,
       required DeliveryStatus status,
+      Value<int> extraDates,
+      Value<int?> previousMinor,
       Value<int> attempts,
       Value<DateTime?> nextAttemptAt,
       Value<String?> lastErrorCode,
@@ -9567,6 +11499,8 @@ typedef $$NotificationDeliveriesTableUpdateCompanionBuilder =
       Value<NotificationChannel> channel,
       Value<String> idempotencyKey,
       Value<DeliveryStatus> status,
+      Value<int> extraDates,
+      Value<int?> previousMinor,
       Value<int> attempts,
       Value<DateTime?> nextAttemptAt,
       Value<String?> lastErrorCode,
@@ -9681,6 +11615,16 @@ class $$NotificationDeliveriesTableFilterComposer
   get status => $composableBuilder(
     column: $table.status,
     builder: (column) => ColumnWithTypeConverterFilters(column),
+  );
+
+  ColumnFilters<int> get extraDates => $composableBuilder(
+    column: $table.extraDates,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get previousMinor => $composableBuilder(
+    column: $table.previousMinor,
+    builder: (column) => ColumnFilters(column),
   );
 
   ColumnFilters<int> get attempts => $composableBuilder(
@@ -9812,6 +11756,16 @@ class $$NotificationDeliveriesTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<int> get extraDates => $composableBuilder(
+    column: $table.extraDates,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get previousMinor => $composableBuilder(
+    column: $table.previousMinor,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   ColumnOrderings<int> get attempts => $composableBuilder(
     column: $table.attempts,
     builder: (column) => ColumnOrderings(column),
@@ -9932,6 +11886,16 @@ class $$NotificationDeliveriesTableAnnotationComposer
 
   GeneratedColumnWithTypeConverter<DeliveryStatus, String> get status =>
       $composableBuilder(column: $table.status, builder: (column) => column);
+
+  GeneratedColumn<int> get extraDates => $composableBuilder(
+    column: $table.extraDates,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<int> get previousMinor => $composableBuilder(
+    column: $table.previousMinor,
+    builder: (column) => column,
+  );
 
   GeneratedColumn<int> get attempts =>
       $composableBuilder(column: $table.attempts, builder: (column) => column);
@@ -10074,6 +12038,8 @@ class $$NotificationDeliveriesTableTableManager
                 Value<NotificationChannel> channel = const Value.absent(),
                 Value<String> idempotencyKey = const Value.absent(),
                 Value<DeliveryStatus> status = const Value.absent(),
+                Value<int> extraDates = const Value.absent(),
+                Value<int?> previousMinor = const Value.absent(),
                 Value<int> attempts = const Value.absent(),
                 Value<DateTime?> nextAttemptAt = const Value.absent(),
                 Value<String?> lastErrorCode = const Value.absent(),
@@ -10089,6 +12055,8 @@ class $$NotificationDeliveriesTableTableManager
                 channel: channel,
                 idempotencyKey: idempotencyKey,
                 status: status,
+                extraDates: extraDates,
+                previousMinor: previousMinor,
                 attempts: attempts,
                 nextAttemptAt: nextAttemptAt,
                 lastErrorCode: lastErrorCode,
@@ -10106,6 +12074,8 @@ class $$NotificationDeliveriesTableTableManager
                 required NotificationChannel channel,
                 required String idempotencyKey,
                 required DeliveryStatus status,
+                Value<int> extraDates = const Value.absent(),
+                Value<int?> previousMinor = const Value.absent(),
                 Value<int> attempts = const Value.absent(),
                 Value<DateTime?> nextAttemptAt = const Value.absent(),
                 Value<String?> lastErrorCode = const Value.absent(),
@@ -10121,6 +12091,8 @@ class $$NotificationDeliveriesTableTableManager
                 channel: channel,
                 idempotencyKey: idempotencyKey,
                 status: status,
+                extraDates: extraDates,
+                previousMinor: previousMinor,
                 attempts: attempts,
                 nextAttemptAt: nextAttemptAt,
                 lastErrorCode: lastErrorCode,
@@ -10221,6 +12193,1024 @@ typedef $$NotificationDeliveriesTableProcessedTableManager =
       (DeliveryRow, $$NotificationDeliveriesTableReferences),
       DeliveryRow,
       PrefetchHooks Function({bool profileId, bool watchId, bool observationId})
+    >;
+typedef $$NotificationPrefsTableCreateCompanionBuilder =
+    NotificationPrefsCompanion Function({
+      required String profileId,
+      Value<bool> systemEnabled,
+      Value<bool> telegramEnabled,
+      Value<bool> emailEnabled,
+      Value<int?> quietFromMinute,
+      Value<int?> quietToMinute,
+      required DateTime updatedAt,
+      Value<int> rowid,
+    });
+typedef $$NotificationPrefsTableUpdateCompanionBuilder =
+    NotificationPrefsCompanion Function({
+      Value<String> profileId,
+      Value<bool> systemEnabled,
+      Value<bool> telegramEnabled,
+      Value<bool> emailEnabled,
+      Value<int?> quietFromMinute,
+      Value<int?> quietToMinute,
+      Value<DateTime> updatedAt,
+      Value<int> rowid,
+    });
+
+final class $$NotificationPrefsTableReferences
+    extends
+        BaseReferences<
+          _$AppDatabase,
+          $NotificationPrefsTable,
+          NotificationPrefsRow
+        > {
+  $$NotificationPrefsTableReferences(
+    super.$_db,
+    super.$_table,
+    super.$_typedResult,
+  );
+
+  static $ProfilesTable _profileIdTable(_$AppDatabase db) =>
+      db.profiles.createAlias('notification_prefs__profile_id__profiles__id');
+
+  $$ProfilesTableProcessedTableManager get profileId {
+    final $_column = $_itemColumn<String>('profile_id')!;
+
+    final manager = $$ProfilesTableTableManager(
+      $_db,
+      $_db.profiles,
+    ).filter((f) => f.id.sqlEquals($_column));
+    final item = $_typedResult.readTableOrNull(_profileIdTable($_db));
+    if (item == null) return manager;
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: [item]),
+    );
+  }
+}
+
+class $$NotificationPrefsTableFilterComposer
+    extends Composer<_$AppDatabase, $NotificationPrefsTable> {
+  $$NotificationPrefsTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<bool> get systemEnabled => $composableBuilder(
+    column: $table.systemEnabled,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<bool> get telegramEnabled => $composableBuilder(
+    column: $table.telegramEnabled,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<bool> get emailEnabled => $composableBuilder(
+    column: $table.emailEnabled,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get quietFromMinute => $composableBuilder(
+    column: $table.quietFromMinute,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get quietToMinute => $composableBuilder(
+    column: $table.quietToMinute,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get updatedAt => $composableBuilder(
+    column: $table.updatedAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  $$ProfilesTableFilterComposer get profileId {
+    final $$ProfilesTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.profileId,
+      referencedTable: $db.profiles,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$ProfilesTableFilterComposer(
+            $db: $db,
+            $table: $db.profiles,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $$NotificationPrefsTableOrderingComposer
+    extends Composer<_$AppDatabase, $NotificationPrefsTable> {
+  $$NotificationPrefsTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<bool> get systemEnabled => $composableBuilder(
+    column: $table.systemEnabled,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<bool> get telegramEnabled => $composableBuilder(
+    column: $table.telegramEnabled,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<bool> get emailEnabled => $composableBuilder(
+    column: $table.emailEnabled,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get quietFromMinute => $composableBuilder(
+    column: $table.quietFromMinute,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get quietToMinute => $composableBuilder(
+    column: $table.quietToMinute,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get updatedAt => $composableBuilder(
+    column: $table.updatedAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  $$ProfilesTableOrderingComposer get profileId {
+    final $$ProfilesTableOrderingComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.profileId,
+      referencedTable: $db.profiles,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$ProfilesTableOrderingComposer(
+            $db: $db,
+            $table: $db.profiles,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $$NotificationPrefsTableAnnotationComposer
+    extends Composer<_$AppDatabase, $NotificationPrefsTable> {
+  $$NotificationPrefsTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<bool> get systemEnabled => $composableBuilder(
+    column: $table.systemEnabled,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<bool> get telegramEnabled => $composableBuilder(
+    column: $table.telegramEnabled,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<bool> get emailEnabled => $composableBuilder(
+    column: $table.emailEnabled,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<int> get quietFromMinute => $composableBuilder(
+    column: $table.quietFromMinute,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<int> get quietToMinute => $composableBuilder(
+    column: $table.quietToMinute,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<DateTime> get updatedAt =>
+      $composableBuilder(column: $table.updatedAt, builder: (column) => column);
+
+  $$ProfilesTableAnnotationComposer get profileId {
+    final $$ProfilesTableAnnotationComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.profileId,
+      referencedTable: $db.profiles,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$ProfilesTableAnnotationComposer(
+            $db: $db,
+            $table: $db.profiles,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $$NotificationPrefsTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $NotificationPrefsTable,
+          NotificationPrefsRow,
+          $$NotificationPrefsTableFilterComposer,
+          $$NotificationPrefsTableOrderingComposer,
+          $$NotificationPrefsTableAnnotationComposer,
+          $$NotificationPrefsTableCreateCompanionBuilder,
+          $$NotificationPrefsTableUpdateCompanionBuilder,
+          (NotificationPrefsRow, $$NotificationPrefsTableReferences),
+          NotificationPrefsRow,
+          PrefetchHooks Function({bool profileId})
+        > {
+  $$NotificationPrefsTableTableManager(
+    _$AppDatabase db,
+    $NotificationPrefsTable table,
+  ) : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$NotificationPrefsTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$NotificationPrefsTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$NotificationPrefsTableAnnotationComposer(
+                $db: db,
+                $table: table,
+              ),
+          updateCompanionCallback:
+              ({
+                Value<String> profileId = const Value.absent(),
+                Value<bool> systemEnabled = const Value.absent(),
+                Value<bool> telegramEnabled = const Value.absent(),
+                Value<bool> emailEnabled = const Value.absent(),
+                Value<int?> quietFromMinute = const Value.absent(),
+                Value<int?> quietToMinute = const Value.absent(),
+                Value<DateTime> updatedAt = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => NotificationPrefsCompanion(
+                profileId: profileId,
+                systemEnabled: systemEnabled,
+                telegramEnabled: telegramEnabled,
+                emailEnabled: emailEnabled,
+                quietFromMinute: quietFromMinute,
+                quietToMinute: quietToMinute,
+                updatedAt: updatedAt,
+                rowid: rowid,
+              ),
+          createCompanionCallback:
+              ({
+                required String profileId,
+                Value<bool> systemEnabled = const Value.absent(),
+                Value<bool> telegramEnabled = const Value.absent(),
+                Value<bool> emailEnabled = const Value.absent(),
+                Value<int?> quietFromMinute = const Value.absent(),
+                Value<int?> quietToMinute = const Value.absent(),
+                required DateTime updatedAt,
+                Value<int> rowid = const Value.absent(),
+              }) => NotificationPrefsCompanion.insert(
+                profileId: profileId,
+                systemEnabled: systemEnabled,
+                telegramEnabled: telegramEnabled,
+                emailEnabled: emailEnabled,
+                quietFromMinute: quietFromMinute,
+                quietToMinute: quietToMinute,
+                updatedAt: updatedAt,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable<$NotificationPrefsTable, NotificationPrefsRow>(
+                    table,
+                  ),
+                  $$NotificationPrefsTableReferences(db, table, e),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: ({profileId = false}) {
+            return PrefetchHooks(
+              db: db,
+              explicitlyWatchedTables: [],
+              addJoins:
+                  <
+                    T extends TableManagerState<
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic
+                    >
+                  >(state) {
+                    if (profileId) {
+                      state = state.withJoin(
+                        currentTable: table,
+                        currentColumn: table.profileId,
+                        referencedTable: $$NotificationPrefsTableReferences
+                            ._profileIdTable(db),
+                        referencedColumn: $$NotificationPrefsTableReferences
+                            ._profileIdTable(db)
+                            .id,
+                      ) as T;
+                    }
+
+                    return state;
+                  },
+              getPrefetchedDataCallback: (items) async {
+                return [];
+              },
+            );
+          },
+        ),
+      );
+}
+
+typedef $$NotificationPrefsTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $NotificationPrefsTable,
+      NotificationPrefsRow,
+      $$NotificationPrefsTableFilterComposer,
+      $$NotificationPrefsTableOrderingComposer,
+      $$NotificationPrefsTableAnnotationComposer,
+      $$NotificationPrefsTableCreateCompanionBuilder,
+      $$NotificationPrefsTableUpdateCompanionBuilder,
+      (NotificationPrefsRow, $$NotificationPrefsTableReferences),
+      NotificationPrefsRow,
+      PrefetchHooks Function({bool profileId})
+    >;
+typedef $$ProviderUsageTableCreateCompanionBuilder =
+    ProviderUsageCompanion Function({
+      required String providerId,
+      required String utcDay,
+      required int calls,
+      Value<int> rowid,
+    });
+typedef $$ProviderUsageTableUpdateCompanionBuilder =
+    ProviderUsageCompanion Function({
+      Value<String> providerId,
+      Value<String> utcDay,
+      Value<int> calls,
+      Value<int> rowid,
+    });
+
+class $$ProviderUsageTableFilterComposer
+    extends Composer<_$AppDatabase, $ProviderUsageTable> {
+  $$ProviderUsageTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get providerId => $composableBuilder(
+    column: $table.providerId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get utcDay => $composableBuilder(
+    column: $table.utcDay,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get calls => $composableBuilder(
+    column: $table.calls,
+    builder: (column) => ColumnFilters(column),
+  );
+}
+
+class $$ProviderUsageTableOrderingComposer
+    extends Composer<_$AppDatabase, $ProviderUsageTable> {
+  $$ProviderUsageTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get providerId => $composableBuilder(
+    column: $table.providerId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get utcDay => $composableBuilder(
+    column: $table.utcDay,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get calls => $composableBuilder(
+    column: $table.calls,
+    builder: (column) => ColumnOrderings(column),
+  );
+}
+
+class $$ProviderUsageTableAnnotationComposer
+    extends Composer<_$AppDatabase, $ProviderUsageTable> {
+  $$ProviderUsageTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get providerId => $composableBuilder(
+    column: $table.providerId,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get utcDay =>
+      $composableBuilder(column: $table.utcDay, builder: (column) => column);
+
+  GeneratedColumn<int> get calls =>
+      $composableBuilder(column: $table.calls, builder: (column) => column);
+}
+
+class $$ProviderUsageTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $ProviderUsageTable,
+          ProviderUsageRow,
+          $$ProviderUsageTableFilterComposer,
+          $$ProviderUsageTableOrderingComposer,
+          $$ProviderUsageTableAnnotationComposer,
+          $$ProviderUsageTableCreateCompanionBuilder,
+          $$ProviderUsageTableUpdateCompanionBuilder,
+          (
+            ProviderUsageRow,
+            BaseReferences<
+              _$AppDatabase,
+              $ProviderUsageTable,
+              ProviderUsageRow
+            >,
+          ),
+          ProviderUsageRow,
+          PrefetchHooks Function()
+        > {
+  $$ProviderUsageTableTableManager(_$AppDatabase db, $ProviderUsageTable table)
+    : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$ProviderUsageTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$ProviderUsageTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$ProviderUsageTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback:
+              ({
+                Value<String> providerId = const Value.absent(),
+                Value<String> utcDay = const Value.absent(),
+                Value<int> calls = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => ProviderUsageCompanion(
+                providerId: providerId,
+                utcDay: utcDay,
+                calls: calls,
+                rowid: rowid,
+              ),
+          createCompanionCallback:
+              ({
+                required String providerId,
+                required String utcDay,
+                required int calls,
+                Value<int> rowid = const Value.absent(),
+              }) => ProviderUsageCompanion.insert(
+                providerId: providerId,
+                utcDay: utcDay,
+                calls: calls,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable<$ProviderUsageTable, ProviderUsageRow>(table),
+                  BaseReferences<
+                    _$AppDatabase,
+                    $ProviderUsageTable,
+                    ProviderUsageRow
+                  >(db, table, e),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: null,
+        ),
+      );
+}
+
+typedef $$ProviderUsageTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $ProviderUsageTable,
+      ProviderUsageRow,
+      $$ProviderUsageTableFilterComposer,
+      $$ProviderUsageTableOrderingComposer,
+      $$ProviderUsageTableAnnotationComposer,
+      $$ProviderUsageTableCreateCompanionBuilder,
+      $$ProviderUsageTableUpdateCompanionBuilder,
+      (
+        ProviderUsageRow,
+        BaseReferences<_$AppDatabase, $ProviderUsageTable, ProviderUsageRow>,
+      ),
+      ProviderUsageRow,
+      PrefetchHooks Function()
+    >;
+typedef $$SyncQueueTableCreateCompanionBuilder = SyncQueueCompanion Function({
+  required SyncEntity entity,
+  required String entityId,
+  required String profileId,
+  required SyncOperation operation,
+  required DateTime changedAt,
+  Value<int> rowid,
+});
+typedef $$SyncQueueTableUpdateCompanionBuilder = SyncQueueCompanion Function({
+  Value<SyncEntity> entity,
+  Value<String> entityId,
+  Value<String> profileId,
+  Value<SyncOperation> operation,
+  Value<DateTime> changedAt,
+  Value<int> rowid,
+});
+
+final class $$SyncQueueTableReferences
+    extends BaseReferences<_$AppDatabase, $SyncQueueTable, SyncQueueRow> {
+  $$SyncQueueTableReferences(super.$_db, super.$_table, super.$_typedResult);
+
+  static $ProfilesTable _profileIdTable(_$AppDatabase db) =>
+      db.profiles.createAlias('sync_queue__profile_id__profiles__id');
+
+  $$ProfilesTableProcessedTableManager get profileId {
+    final $_column = $_itemColumn<String>('profile_id')!;
+
+    final manager = $$ProfilesTableTableManager(
+      $_db,
+      $_db.profiles,
+    ).filter((f) => f.id.sqlEquals($_column));
+    final item = $_typedResult.readTableOrNull(_profileIdTable($_db));
+    if (item == null) return manager;
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: [item]),
+    );
+  }
+}
+
+class $$SyncQueueTableFilterComposer
+    extends Composer<_$AppDatabase, $SyncQueueTable> {
+  $$SyncQueueTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnWithTypeConverterFilters<SyncEntity, SyncEntity, String> get entity =>
+      $composableBuilder(
+        column: $table.entity,
+        builder: (column) => ColumnWithTypeConverterFilters(column),
+      );
+
+  ColumnFilters<String> get entityId => $composableBuilder(
+    column: $table.entityId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnWithTypeConverterFilters<SyncOperation, SyncOperation, String>
+  get operation => $composableBuilder(
+    column: $table.operation,
+    builder: (column) => ColumnWithTypeConverterFilters(column),
+  );
+
+  ColumnFilters<DateTime> get changedAt => $composableBuilder(
+    column: $table.changedAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  $$ProfilesTableFilterComposer get profileId {
+    final $$ProfilesTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.profileId,
+      referencedTable: $db.profiles,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$ProfilesTableFilterComposer(
+            $db: $db,
+            $table: $db.profiles,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $$SyncQueueTableOrderingComposer
+    extends Composer<_$AppDatabase, $SyncQueueTable> {
+  $$SyncQueueTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get entity => $composableBuilder(
+    column: $table.entity,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get entityId => $composableBuilder(
+    column: $table.entityId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get operation => $composableBuilder(
+    column: $table.operation,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get changedAt => $composableBuilder(
+    column: $table.changedAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  $$ProfilesTableOrderingComposer get profileId {
+    final $$ProfilesTableOrderingComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.profileId,
+      referencedTable: $db.profiles,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$ProfilesTableOrderingComposer(
+            $db: $db,
+            $table: $db.profiles,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $$SyncQueueTableAnnotationComposer
+    extends Composer<_$AppDatabase, $SyncQueueTable> {
+  $$SyncQueueTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumnWithTypeConverter<SyncEntity, String> get entity =>
+      $composableBuilder(column: $table.entity, builder: (column) => column);
+
+  GeneratedColumn<String> get entityId =>
+      $composableBuilder(column: $table.entityId, builder: (column) => column);
+
+  GeneratedColumnWithTypeConverter<SyncOperation, String> get operation =>
+      $composableBuilder(column: $table.operation, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get changedAt =>
+      $composableBuilder(column: $table.changedAt, builder: (column) => column);
+
+  $$ProfilesTableAnnotationComposer get profileId {
+    final $$ProfilesTableAnnotationComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.profileId,
+      referencedTable: $db.profiles,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$ProfilesTableAnnotationComposer(
+            $db: $db,
+            $table: $db.profiles,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $$SyncQueueTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $SyncQueueTable,
+          SyncQueueRow,
+          $$SyncQueueTableFilterComposer,
+          $$SyncQueueTableOrderingComposer,
+          $$SyncQueueTableAnnotationComposer,
+          $$SyncQueueTableCreateCompanionBuilder,
+          $$SyncQueueTableUpdateCompanionBuilder,
+          (SyncQueueRow, $$SyncQueueTableReferences),
+          SyncQueueRow,
+          PrefetchHooks Function({bool profileId})
+        > {
+  $$SyncQueueTableTableManager(_$AppDatabase db, $SyncQueueTable table)
+    : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$SyncQueueTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$SyncQueueTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$SyncQueueTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback:
+              ({
+                Value<SyncEntity> entity = const Value.absent(),
+                Value<String> entityId = const Value.absent(),
+                Value<String> profileId = const Value.absent(),
+                Value<SyncOperation> operation = const Value.absent(),
+                Value<DateTime> changedAt = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => SyncQueueCompanion(
+                entity: entity,
+                entityId: entityId,
+                profileId: profileId,
+                operation: operation,
+                changedAt: changedAt,
+                rowid: rowid,
+              ),
+          createCompanionCallback:
+              ({
+                required SyncEntity entity,
+                required String entityId,
+                required String profileId,
+                required SyncOperation operation,
+                required DateTime changedAt,
+                Value<int> rowid = const Value.absent(),
+              }) => SyncQueueCompanion.insert(
+                entity: entity,
+                entityId: entityId,
+                profileId: profileId,
+                operation: operation,
+                changedAt: changedAt,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable<$SyncQueueTable, SyncQueueRow>(table),
+                  $$SyncQueueTableReferences(db, table, e),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: ({profileId = false}) {
+            return PrefetchHooks(
+              db: db,
+              explicitlyWatchedTables: [],
+              addJoins:
+                  <
+                    T extends TableManagerState<
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic
+                    >
+                  >(state) {
+                    if (profileId) {
+                      state = state.withJoin(
+                        currentTable: table,
+                        currentColumn: table.profileId,
+                        referencedTable: $$SyncQueueTableReferences
+                            ._profileIdTable(db),
+                        referencedColumn: $$SyncQueueTableReferences
+                            ._profileIdTable(db)
+                            .id,
+                      ) as T;
+                    }
+
+                    return state;
+                  },
+              getPrefetchedDataCallback: (items) async {
+                return [];
+              },
+            );
+          },
+        ),
+      );
+}
+
+typedef $$SyncQueueTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $SyncQueueTable,
+      SyncQueueRow,
+      $$SyncQueueTableFilterComposer,
+      $$SyncQueueTableOrderingComposer,
+      $$SyncQueueTableAnnotationComposer,
+      $$SyncQueueTableCreateCompanionBuilder,
+      $$SyncQueueTableUpdateCompanionBuilder,
+      (SyncQueueRow, $$SyncQueueTableReferences),
+      SyncQueueRow,
+      PrefetchHooks Function({bool profileId})
+    >;
+typedef $$DeviceStateTableCreateCompanionBuilder =
+    DeviceStateCompanion Function({
+      required String key,
+      required String value,
+      Value<int> rowid,
+    });
+typedef $$DeviceStateTableUpdateCompanionBuilder =
+    DeviceStateCompanion Function({
+      Value<String> key,
+      Value<String> value,
+      Value<int> rowid,
+    });
+
+class $$DeviceStateTableFilterComposer
+    extends Composer<_$AppDatabase, $DeviceStateTable> {
+  $$DeviceStateTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get key => $composableBuilder(
+    column: $table.key,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get value => $composableBuilder(
+    column: $table.value,
+    builder: (column) => ColumnFilters(column),
+  );
+}
+
+class $$DeviceStateTableOrderingComposer
+    extends Composer<_$AppDatabase, $DeviceStateTable> {
+  $$DeviceStateTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get key => $composableBuilder(
+    column: $table.key,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get value => $composableBuilder(
+    column: $table.value,
+    builder: (column) => ColumnOrderings(column),
+  );
+}
+
+class $$DeviceStateTableAnnotationComposer
+    extends Composer<_$AppDatabase, $DeviceStateTable> {
+  $$DeviceStateTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get key =>
+      $composableBuilder(column: $table.key, builder: (column) => column);
+
+  GeneratedColumn<String> get value =>
+      $composableBuilder(column: $table.value, builder: (column) => column);
+}
+
+class $$DeviceStateTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $DeviceStateTable,
+          DeviceStateRow,
+          $$DeviceStateTableFilterComposer,
+          $$DeviceStateTableOrderingComposer,
+          $$DeviceStateTableAnnotationComposer,
+          $$DeviceStateTableCreateCompanionBuilder,
+          $$DeviceStateTableUpdateCompanionBuilder,
+          (
+            DeviceStateRow,
+            BaseReferences<_$AppDatabase, $DeviceStateTable, DeviceStateRow>,
+          ),
+          DeviceStateRow,
+          PrefetchHooks Function()
+        > {
+  $$DeviceStateTableTableManager(_$AppDatabase db, $DeviceStateTable table)
+    : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$DeviceStateTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$DeviceStateTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$DeviceStateTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback: ({
+            Value<String> key = const Value.absent(),
+            Value<String> value = const Value.absent(),
+            Value<int> rowid = const Value.absent(),
+          }) => DeviceStateCompanion(key: key, value: value, rowid: rowid),
+          createCompanionCallback:
+              ({
+                required String key,
+                required String value,
+                Value<int> rowid = const Value.absent(),
+              }) => DeviceStateCompanion.insert(
+                key: key,
+                value: value,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable<$DeviceStateTable, DeviceStateRow>(table),
+                  BaseReferences<
+                    _$AppDatabase,
+                    $DeviceStateTable,
+                    DeviceStateRow
+                  >(db, table, e),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: null,
+        ),
+      );
+}
+
+typedef $$DeviceStateTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $DeviceStateTable,
+      DeviceStateRow,
+      $$DeviceStateTableFilterComposer,
+      $$DeviceStateTableOrderingComposer,
+      $$DeviceStateTableAnnotationComposer,
+      $$DeviceStateTableCreateCompanionBuilder,
+      $$DeviceStateTableUpdateCompanionBuilder,
+      (
+        DeviceStateRow,
+        BaseReferences<_$AppDatabase, $DeviceStateTable, DeviceStateRow>,
+      ),
+      DeviceStateRow,
+      PrefetchHooks Function()
     >;
 typedef $$AirportsTableCreateCompanionBuilder = AirportsCompanion Function({
   required String iata,
@@ -11111,6 +14101,14 @@ class $AppDatabaseManager {
         _db,
         _db.notificationDeliveries,
       );
+  $$NotificationPrefsTableTableManager get notificationPrefs =>
+      $$NotificationPrefsTableTableManager(_db, _db.notificationPrefs);
+  $$ProviderUsageTableTableManager get providerUsage =>
+      $$ProviderUsageTableTableManager(_db, _db.providerUsage);
+  $$SyncQueueTableTableManager get syncQueue =>
+      $$SyncQueueTableTableManager(_db, _db.syncQueue);
+  $$DeviceStateTableTableManager get deviceState =>
+      $$DeviceStateTableTableManager(_db, _db.deviceState);
   $$AirportsTableTableManager get airports =>
       $$AirportsTableTableManager(_db, _db.airports);
   $$ExchangeRateSnapshotsTableTableManager get exchangeRateSnapshots =>

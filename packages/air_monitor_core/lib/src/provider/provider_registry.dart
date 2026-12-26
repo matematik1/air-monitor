@@ -143,6 +143,8 @@ final class ProviderRegistry {
   ) {
     if (offer.providerId != descriptor.id) return false;
     if (offer.dataKind != descriptor.kind) return false;
+    if (offer.nature != descriptor.priceNature) return false;
+    if (offer.granularity != descriptor.granularity) return false;
     if (!SellerLink.isHostAllowed(offer.seller.host, descriptor.sellerHosts)) return false;
     if (offer.price.passengerCount != query.criteria.passengers.total) return false;
     if (offer.conditions.cabin != query.criteria.cabin) return false;

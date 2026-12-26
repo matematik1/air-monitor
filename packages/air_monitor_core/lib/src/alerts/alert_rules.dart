@@ -54,6 +54,7 @@ final class ObservedFare {
     required this.total,
     required this.observedAt,
     required this.dataKind,
+    this.nature = PriceNature.liveQuote,
   }) {
     if (!total.isPositive) throw ArgumentError.value(total, 'total');
   }
@@ -63,6 +64,7 @@ final class ObservedFare {
   final Money total;
   final DateTime observedAt;
   final ProviderDataKind dataKind;
+  final PriceNature nature;
 }
 
 /// Persisted per (watch, comparability key): was the last observation at or
@@ -162,9 +164,10 @@ final class AlertEvaluation {
 /// The caller evaluates observations one by one and updates [AlertHistory]
 /// after each decision so the daily cap holds within one check run.
 final class AlertEvaluator {
-  const AlertEvaluator({this.freshness = const FreshnessPolicy()});
+  const AlertEvaluator({this.freshness});
 
-  final FreshnessPolicy freshness;
+  /// Overrides the policy that follows from the price nature.
+  final FreshnessPolicy? freshness;
 
   AlertEvaluation evaluate({
     required String watchId,
@@ -192,7 +195,7 @@ final class AlertEvaluator {
       suppressAll(SuppressionReason.demoData);
       return AlertEvaluation(suppressed: suppressed);
     }
-    final status = freshness.classify(observedAt: fare.observedAt, now: now);
+    final status = (freshness ?? FreshnessPolicy.forNature(fare.nature)).classify(observedAt: fare.observedAt, now: now);
     if (status != FreshnessStatus.current && status != FreshnessStatus.recent) {
       suppressAll(SuppressionReason.notFresh);
       return AlertEvaluation(suppressed: suppressed);

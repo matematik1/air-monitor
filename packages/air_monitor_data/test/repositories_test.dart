@@ -186,6 +186,15 @@ void main() {
       expect(history.single.carriers, ['LO']);
     });
 
+    test('the same cached finding is stored once', () async {
+      final p = await guest();
+      final w = await watchFor(p);
+      final a = await observations.record(profileId: p.id, watchId: w.id, query: query(w.criteria), offer: offer());
+      final b = await observations.record(profileId: p.id, watchId: w.id, query: query(w.criteria), offer: offer());
+      expect(b, a);
+      expect(await observations.history(profileId: p.id, watchId: w.id), hasLength(1));
+    });
+
     test('refuses demo offers and foreign watches', () async {
       final p = await guest();
       final other = await guest();
@@ -204,7 +213,7 @@ void main() {
       final w = await watchFor(p);
       final ids = <String>[];
       for (var i = 0; i < 4; i++) {
-        ids.add((await observations.record(profileId: p.id, watchId: w.id, query: query(w.criteria), offer: offer()))!);
+        ids.add((await observations.record(profileId: p.id, watchId: w.id, query: query(w.criteria), offer: offer(observedAt: clockNow.subtract(Duration(hours: i)))))!);
       }
       for (var i = 0; i < 3; i++) {
         expect(await observations.pin(profileId: p.id, observationId: ids[i]), PinOutcome.pinned);

@@ -35,7 +35,8 @@ final class Segment {
     if (!_carrierPattern.hasMatch(carrier)) {
       throw ArgumentError.value(carrier, 'carrier', 'Expected IATA designator');
     }
-    if (!_flightPattern.hasMatch(flightNumber)) {
+    final number = flightNumber;
+    if (number != null && !_flightPattern.hasMatch(number)) {
       throw ArgumentError.value(flightNumber, 'flightNumber');
     }
     if (!_airportPattern.hasMatch(from) || !_airportPattern.hasMatch(to)) {
@@ -52,18 +53,23 @@ final class Segment {
 
   /// Marketing carrier IATA designator, e.g. `PS`.
   final String carrier;
-  final String flightNumber;
+
+  /// `null` when the source did not say (e.g. the return flight).
+  final String? flightNumber;
   final String from;
   final String to;
   final ScheduledTime departure;
   final ScheduledTime arrival;
 
-  String get signature => '$carrier$flightNumber:$from>$to@${departure.utc.toIso8601String()}';
+  String get signature => '$carrier${flightNumber ?? '?'}:$from>$to@${departure.utc.toIso8601String()}';
 }
 
 /// Ordered segments for one direction.
 final class Leg {
-  Leg(List<Segment> segments) : segments = List.unmodifiable(segments) {
+  Leg(List<Segment> segments)
+      : segments = List.unmodifiable(segments),
+        _summaryStops = null,
+        durationKnown = true {
     if (segments.isEmpty) throw ArgumentError('A leg needs at least one segment');
     for (var i = 1; i < segments.length; i++) {
       if (!segments[i].departure.utc.isAfter(segments[i - 1].arrival.utc)) {
@@ -72,16 +78,32 @@ final class Leg {
     }
   }
 
-  final List<Segment> segments;
+  /// A leg whose source reports only the end points and the number of stops.
+  /// [whole] spans the full journey; its carrier is the first marketing one.
+  Leg.summary(Segment whole, {required int stops, this.durationKnown = true})
+      : segments = List.unmodifiable([whole]),
+        _summaryStops = stops {
+    if (stops < 0 || stops > 9) throw ArgumentError.value(stops, 'stops');
+  }
 
-  int get stops => segments.length - 1;
+  final List<Segment> segments;
+  final int? _summaryStops;
+
+  /// False when the source gave no duration; [arrival] is then a placeholder.
+  final bool durationKnown;
+
+  /// True when transfer airports and connecting flights are unknown.
+  bool get isSummary => _summaryStops != null;
+
+  int get stops => _summaryStops ?? segments.length - 1;
   String get origin => segments.first.from;
   String get destination => segments.last.to;
   ScheduledTime get departure => segments.first.departure;
   ScheduledTime get arrival => segments.last.arrival;
   Duration get duration => arrival.utc.difference(departure.utc);
 
-  String get signature => segments.map((s) => s.signature).join(',');
+  String get signature =>
+      segments.map((s) => s.signature).join(',') + (isSummary && stops > 0 ? '+$stops' : '');
 }
 
 final class Itinerary {
@@ -155,6 +177,7 @@ final class FarePrice {
     required this.passengerCount,
     List<PassengerTypeFare>? breakdown,
     this.completeness = PriceCompleteness.unknown,
+    this.isGroupEstimate = false,
   }) : breakdown = breakdown == null ? null : List.unmodifiable(breakdown) {
     if (!total.isPositive) throw ArgumentError.value(total, 'total', 'Must be > 0');
     if (passengerCount < 1) throw ArgumentError.value(passengerCount, 'passengerCount');
@@ -169,6 +192,15 @@ final class FarePrice {
     }
   }
 
+  /// Group total derived from a single quoted price multiplied by the number
+  /// of passengers, because the source prices no groups or children. Always
+  /// shown to the user as an estimate; the seller's total may differ.
+  factory FarePrice.estimatedForGroup({required Money single, required int passengerCount}) => FarePrice(
+        total: single.times(passengerCount),
+        passengerCount: passengerCount,
+        isGroupEstimate: passengerCount > 1,
+      );
+
   /// Total for all passengers; the user's threshold applies to this.
   final Money total;
   final int passengerCount;
@@ -177,6 +209,9 @@ final class FarePrice {
   /// [total] when booking-level fees exist.
   final List<PassengerTypeFare>? breakdown;
   final PriceCompleteness completeness;
+
+  /// See [FarePrice.estimatedForGroup].
+  final bool isGroupEstimate;
 
   /// Average per passenger for display; `exact` is false when rounded.
   ({Money amount, bool exact}) get averagePerPassenger => total.dividedBy(passengerCount);
@@ -192,6 +227,9 @@ final class FareOffer {
     required this.conditions,
     required this.seller,
     required DateTime observedAt,
+    this.nature = PriceNature.liveQuote,
+    this.ageUncertainty,
+    this.granularity = PriceGranularity.itinerary,
   }) : observedAt = observedAt.toUtc();
 
   final String providerId;
@@ -203,14 +241,18 @@ final class FareOffer {
   final FareConditions conditions;
   final SellerLink seller;
 
-  /// When the provider returned this price (UTC).
+  /// When the price was seen (UTC). For cached sources this is the moment it
+  /// was found if the source says so, otherwise the moment we fetched it and
+  /// [ageUncertainty] tells how much older it may be.
   final DateTime observedAt;
+  final PriceNature nature;
+
+  /// `null` when [observedAt] is exact.
+  final Duration? ageUncertainty;
+  final PriceGranularity granularity;
 
   bool get isDemo => dataKind == ProviderDataKind.demo;
 
-  FreshnessStatus freshness({
-    required DateTime now,
-    FreshnessPolicy policy = const FreshnessPolicy(),
-  }) =>
-      policy.classify(observedAt: observedAt, now: now);
+  FreshnessStatus freshness({required DateTime now, FreshnessPolicy? policy}) =>
+      (policy ?? FreshnessPolicy.forNature(nature)).classify(observedAt: observedAt, now: now);
 }

@@ -1,3 +1,5 @@
+import 'provider_descriptor.dart';
+
 /// How current an observed price is. Derived only from `observedAt`;
 /// a failed later check never makes an old price current again.
 enum FreshnessStatus {
@@ -21,6 +23,18 @@ final class FreshnessPolicy {
     this.recentFor = const Duration(hours: 26),
     this.clockSkewTolerance = const Duration(minutes: 5),
   });
+
+  /// For prices found by earlier searches: never "current", and "recent"
+  /// for as long as the source itself keeps them (48 h for Aviasales).
+  static const cachedObservation = FreshnessPolicy(
+    currentFor: Duration.zero,
+    recentFor: Duration(hours: 50),
+  );
+
+  static FreshnessPolicy forNature(PriceNature nature) => switch (nature) {
+        PriceNature.cachedObservation => cachedObservation,
+        PriceNature.liveQuote || PriceNature.userReported => const FreshnessPolicy(),
+      };
 
   final Duration currentFor;
 

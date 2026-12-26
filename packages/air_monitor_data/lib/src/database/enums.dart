@@ -10,6 +10,10 @@ enum ProfileKind {
 
 enum WatchStatus { active, paused, expired, error }
 
+enum SyncEntity { watch, observation, preferences }
+
+enum SyncOperation { upsert, delete }
+
 enum NotificationChannel { email, telegram, system }
 
 enum DeliveryStatus {

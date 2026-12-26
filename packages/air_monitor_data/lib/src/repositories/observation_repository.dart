@@ -2,7 +2,9 @@ import 'package:air_monitor_core/air_monitor_core.dart';
 import 'package:drift/drift.dart';
 
 import '../database/app_database.dart';
+import '../database/enums.dart';
 import 'ids.dart';
+import 'sync_queue_repository.dart';
 
 final class StoredObservation {
   const StoredObservation({
@@ -15,6 +17,9 @@ final class StoredObservation {
     required this.total,
     required this.passengerCount,
     required this.completeness,
+    required this.nature,
+    required this.ageUncertainty,
+    required this.isGroupEstimate,
     required this.outboundStops,
     required this.inboundStops,
     required this.departureAt,
@@ -34,6 +39,9 @@ final class StoredObservation {
   final Money total;
   final int passengerCount;
   final PriceCompleteness completeness;
+  final PriceNature nature;
+  final Duration? ageUncertainty;
+  final bool isGroupEstimate;
   final int outboundStops;
   final int? inboundStops;
   final DateTime departureAt;
@@ -45,8 +53,8 @@ final class StoredObservation {
 
   bool get isPinned => pinnedAt != null;
 
-  FreshnessStatus freshness({required DateTime now, FreshnessPolicy policy = const FreshnessPolicy()}) =>
-      policy.classify(observedAt: observedAt, now: now);
+  FreshnessStatus freshness({required DateTime now}) =>
+      FreshnessPolicy.forNature(nature).classify(observedAt: observedAt, now: now);
 }
 
 enum PinOutcome { pinned, alreadyPinned, limitReached, notFound }
@@ -62,6 +70,23 @@ final class ObservationRepository {
   final AppDatabase _db;
   final RetentionPolicy retention;
   final DateTime Function() _clock;
+  late final SyncQueueRepository _queue = SyncQueueRepository(_db, clock: _clock);
+
+  /// Emits the watch's history again whenever it changes.
+  Stream<List<StoredObservation>> watchHistory({required String profileId, required String watchId}) =>
+      (_db.select(_db.priceObservations)
+            ..where((o) => o.profileId.equals(profileId) & o.watchId.equals(watchId))
+            ..orderBy([(o) => OrderingTerm.desc(o.observedAt)])
+            ..limit(500))
+          .watch()
+          .map((rows) => rows.map(_map).toList());
+
+  Future<StoredObservation?> find({required String profileId, required String observationId}) async {
+    final row = await (_db.select(_db.priceObservations)
+          ..where((o) => o.id.equals(observationId) & o.profileId.equals(profileId)))
+        .getSingleOrNull();
+    return row == null ? null : _map(row);
+  }
 
   /// Stores one offer for a watch of [profileId]. Returns `null` if the
   /// watch does not belong to the profile. Demo offers are refused here as a
@@ -80,8 +105,22 @@ final class ObservationRepository {
         .getSingleOrNull();
     if (owned == null) return null;
 
+    final key = ComparabilityKey.of(query, offer);
     final itinerary = offer.itinerary;
     final inbound = itinerary.inbound;
+
+    // A cached source returns the same finding on every check until someone
+    // searches again; keep one row per finding.
+    final duplicate = await (_db.select(_db.priceObservations)
+          ..where((o) =>
+              o.watchId.equals(watchId) &
+              o.comparabilityKey.equals(key) &
+              o.observedAt.equals(offer.observedAt) &
+              o.totalMinor.equals(offer.price.total.minorUnits))
+          ..limit(1))
+        .getSingleOrNull();
+    if (duplicate != null) return duplicate.id;
+
     final carriers = <String>{
       for (final s in itinerary.outbound.segments) s.carrier,
       if (inbound != null)
@@ -94,13 +133,16 @@ final class ObservationRepository {
           profileId: profileId,
           providerId: offer.providerId,
           dataKind: offer.dataKind,
-          comparabilityKey: ComparabilityKey.of(query, offer),
+          comparabilityKey: key,
           outboundDate: query.dates.outbound.toIso(),
           inboundDate: Value(query.dates.inbound?.toIso()),
           totalMinor: offer.price.total.minorUnits,
           currency: offer.price.total.currency.code,
           passengerCount: offer.price.passengerCount,
           completeness: offer.price.completeness,
+          nature: offer.nature,
+          ageUncertaintyMinutes: Value(offer.ageUncertainty?.inMinutes),
+          isGroupEstimate: Value(offer.price.isGroupEstimate),
           outboundStops: itinerary.outbound.stops,
           inboundStops: Value(inbound?.stops),
           departureAt: itinerary.outbound.departure.utc,
@@ -109,6 +151,7 @@ final class ObservationRepository {
           sellerUrl: offer.seller.uri.toString(),
           observedAt: offer.observedAt,
         ));
+    await _queue.changed(SyncEntity.observation, id, profileId);
     return id;
   }
 
@@ -162,6 +205,7 @@ final class ObservationRepository {
         case null:
           await (_db.update(_db.priceObservations)..where((o) => o.id.equals(observationId)))
               .write(PriceObservationsCompanion(pinnedAt: Value(_clock().toUtc())));
+          await _queue.changed(SyncEntity.observation, observationId, profileId);
           return PinOutcome.pinned;
       }
     });
@@ -171,6 +215,7 @@ final class ObservationRepository {
     final updated = await (_db.update(_db.priceObservations)
           ..where((o) => o.id.equals(observationId) & o.profileId.equals(profileId)))
         .write(const PriceObservationsCompanion(pinnedAt: Value(null)));
+    if (updated == 1) await _queue.changed(SyncEntity.observation, observationId, profileId);
     return updated == 1;
   }
 
@@ -217,6 +262,9 @@ final class ObservationRepository {
       total: Money.ofMinor(row.totalMinor, Currency.parse(row.currency)),
       passengerCount: row.passengerCount,
       completeness: row.completeness,
+      nature: row.nature,
+      ageUncertainty: row.ageUncertaintyMinutes == null ? null : Duration(minutes: row.ageUncertaintyMinutes!),
+      isGroupEstimate: row.isGroupEstimate,
       outboundStops: row.outboundStops,
       inboundStops: row.inboundStops,
       departureAt: row.departureAt.toUtc(),

@@ -29,6 +29,9 @@ final class ExchangeRateSnapshot {
   final DateTime fetchedAt;
   final Map<Currency, Rational> _uahPerUnit;
 
+  /// UAH per one unit of each currency, for storage.
+  Map<Currency, Rational> get uahPerUnit => _uahPerUnit;
+
   Set<Currency> get currencies => _uahPerUnit.keys.toSet();
 
   bool supports(Currency currency) => _uahPerUnit.containsKey(currency);

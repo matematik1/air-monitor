@@ -13,6 +13,7 @@ final class StoredProfile {
     required this.locale,
     required this.displayCurrency,
     required this.market,
+    required this.authUserId,
   });
 
   final String id;
@@ -21,6 +22,9 @@ final class StoredProfile {
   final String locale;
   final DisplayCurrency displayCurrency;
   final MarketCode market;
+
+  /// Supabase user id for account profiles.
+  final String? authUserId;
 }
 
 /// Local profiles (PLAN 2.3). Guest profiles stay on this device.
@@ -75,6 +79,49 @@ final class ProfileRepository {
     return createGuest(locale: locale, displayCurrency: displayCurrency, market: market);
   }
 
+  /// Returns the profile linked to a signed-in user, creating it on first
+  /// use with the settings of [template].
+  Future<StoredProfile> ensureAccount({required String authUserId, required StoredProfile template}) =>
+      _db.transaction(() async {
+        final existing =
+            await (_db.select(_db.profiles)..where((p) => p.authUserId.equals(authUserId))).getSingleOrNull();
+        if (existing != null) return _map(existing);
+        final now = _clock().toUtc();
+        final id = newId();
+        await _db.into(_db.profiles).insert(ProfilesCompanion.insert(
+              id: id,
+              kind: ProfileKind.account,
+              authUserId: Value(authUserId),
+              locale: template.locale,
+              displayCurrency: template.displayCurrency.currency.code,
+              market: template.market.code,
+              createdAt: now,
+              updatedAt: now,
+            ));
+        return (await find(id))!;
+      });
+
+  Future<void> updateSettings(
+    String id, {
+    String? locale,
+    DisplayCurrency? displayCurrency,
+    MarketCode? market,
+  }) async {
+    if (locale != null && !supportedLocales.contains(locale)) {
+      throw ArgumentError.value(locale, 'locale', 'Unsupported locale');
+    }
+    await (_db.update(_db.profiles)..where((p) => p.id.equals(id))).write(ProfilesCompanion(
+      locale: locale == null ? const Value.absent() : Value(locale),
+      displayCurrency: displayCurrency == null ? const Value.absent() : Value(displayCurrency.currency.code),
+      market: market == null ? const Value.absent() : Value(market.code),
+      updatedAt: Value(_clock().toUtc()),
+    ));
+  }
+
+  Stream<StoredProfile?> watch(String id) => (_db.select(_db.profiles)..where((p) => p.id.equals(id)))
+      .watchSingleOrNull()
+      .map((row) => row == null ? null : _map(row));
+
   Future<StoredProfile?> find(String id) async {
     final row = await (_db.select(_db.profiles)..where((p) => p.id.equals(id))).getSingleOrNull();
     return row == null ? null : _map(row);
@@ -97,5 +144,6 @@ final class ProfileRepository {
         locale: row.locale,
         displayCurrency: DisplayCurrency.values.firstWhere((c) => c.currency.code == row.displayCurrency),
         market: MarketCode(row.market),
+        authUserId: row.authUserId,
       );
 }

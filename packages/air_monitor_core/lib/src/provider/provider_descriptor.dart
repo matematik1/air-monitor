@@ -8,6 +8,32 @@ enum ProviderDataKind {
 
   /// Synthetic data for development/demo only. Never shown as a real price.
   demo,
+
+  /// A price the user saw on the seller's site and typed in.
+  manual,
+}
+
+/// Where a real price sits between "bookable now" and "seen some time ago".
+enum PriceNature {
+  /// Quoted by the seller for this very request.
+  liveQuote,
+
+  /// Found earlier by other people's searches and served from a cache.
+  /// Never proof that the fare can still be bought at this price.
+  cachedObservation,
+
+  /// Typed in by the user after checking the seller's site.
+  userReported,
+}
+
+/// What one offer stands for when prices are compared over time.
+enum PriceGranularity {
+  /// A specific itinerary; compare only the same flights.
+  itinerary,
+
+  /// The cheapest known fare for the route, dates and number of stops. Used
+  /// for cached sources, whose exact flight changes between checks.
+  cheapestForDates,
 }
 
 /// How access to a live source was permitted.
@@ -86,6 +112,8 @@ final class ProviderDescriptor {
     required Set<String> sellerHosts,
     this.access,
     this.manualSearchUrl,
+    this.priceNature = PriceNature.liveQuote,
+    this.granularity = PriceGranularity.itinerary,
   }) : sellerHosts = Set.unmodifiable(sellerHosts.map(_normalizeHost)) {
     if (!_idPattern.hasMatch(id)) {
       throw ArgumentError.value(id, 'id', 'Expected [a-z0-9_-]{2,32}');
@@ -128,6 +156,9 @@ final class ProviderDescriptor {
   /// Official page where the user can search manually when automation is
   /// unavailable for this source.
   final Uri? manualSearchUrl;
+
+  final PriceNature priceNature;
+  final PriceGranularity granularity;
 
   bool get isDemo => kind == ProviderDataKind.demo;
 }

@@ -89,11 +89,11 @@ BEGIN
     BEGIN
         BLOCK "040904e4"
         BEGIN
-            VALUE "CompanyName", "ua.airmonitor" "\0"
+            VALUE "CompanyName", "AirMonitorApp" "\0"
             VALUE "FileDescription", "Air Monitor" "\0"
             VALUE "FileVersion", VERSION_AS_STRING "\0"
             VALUE "InternalName", "air_monitor" "\0"
-            VALUE "LegalCopyright", "Copyright (C) 2026 ua.airmonitor. All rights reserved." "\0"
+            VALUE "LegalCopyright", "Copyright (C) 2026 Air Monitor contributors." "\0"
             VALUE "OriginalFilename", "air_monitor.exe" "\0"
             VALUE "ProductName", "Air Monitor" "\0"
             VALUE "ProductVersion", VERSION_AS_STRING "\0"

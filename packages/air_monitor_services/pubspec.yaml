@@ -1,0 +1,25 @@
+name: air_monitor_services
+description: >-
+  Price source adapters, search and monitoring logic of Air Monitor.
+  Pure Dart: runs in the app, in background isolates and in tests.
+version: 0.1.0
+publish_to: none
+
+environment:
+  sdk: ^3.14.0
+
+dependencies:
+  air_monitor_core:
+    path: ../air_monitor_core
+  air_monitor_data:
+    path: ../air_monitor_data
+  # BSD-3-Clause, dart.dev; no advisory affects 1.x (checked 2026-12-26).
+  http: ^1.7.0
+
+dev_dependencies:
+  test: ^1.25.0
+
+hooks:
+  user_defines:
+    sqlite3:
+      source: sqlite3mc

@@ -95,6 +95,15 @@ class PriceObservations extends Table {
   TextColumn get currency => text().withLength(min: 3, max: 3)();
   IntColumn get passengerCount => integer()();
   TextColumn get completeness => textEnum<PriceCompleteness>()();
+
+  /// Live quote, cached observation or typed in by the user.
+  TextColumn get nature => textEnum<PriceNature>()();
+
+  /// Set when the price may be older than [observedAt] by up to this much.
+  IntColumn get ageUncertaintyMinutes => integer().nullable()();
+
+  /// Total is one quoted price multiplied by the number of passengers.
+  BoolColumn get isGroupEstimate => boolean().withDefault(const Constant(false))();
   IntColumn get outboundStops => integer()();
   IntColumn get inboundStops => integer().nullable()();
   DateTimeColumn get departureAt => dateTime()();
@@ -125,6 +134,59 @@ class ThresholdStates extends Table {
   Set<Column> get primaryKey => {watchId, comparabilityKey};
 }
 
+/// Notification settings of one profile. Contact details (e-mail, chat id)
+/// are never stored here; they live on the notification host.
+@DataClassName('NotificationPrefsRow')
+class NotificationPrefs extends Table {
+  TextColumn get profileId => text().references(Profiles, #id, onDelete: KeyAction.cascade)();
+  BoolColumn get systemEnabled => boolean().withDefault(const Constant(true))();
+  BoolColumn get telegramEnabled => boolean().withDefault(const Constant(false))();
+  BoolColumn get emailEnabled => boolean().withDefault(const Constant(false))();
+
+  /// Minutes after local midnight; both null means no quiet hours.
+  IntColumn get quietFromMinute => integer().nullable()();
+  IntColumn get quietToMinute => integer().nullable()();
+  DateTimeColumn get updatedAt => dateTime()();
+
+  @override
+  Set<Column> get primaryKey => {profileId};
+}
+
+/// Calls made to each provider per UTC day (core `QuotaStore`).
+@DataClassName('ProviderUsageRow')
+class ProviderUsage extends Table {
+  TextColumn get providerId => text().withLength(min: 2, max: 32)();
+  TextColumn get utcDay => text().withLength(min: 10, max: 10)();
+  IntColumn get calls => integer()();
+
+  @override
+  Set<Column> get primaryKey => {providerId, utcDay};
+}
+
+/// Local changes waiting to be sent to the cloud mirror. One row per entity;
+/// a later change replaces the earlier one.
+@DataClassName('SyncQueueRow')
+class SyncQueue extends Table {
+  TextColumn get entity => textEnum<SyncEntity>()();
+  TextColumn get entityId => text()();
+  TextColumn get profileId => text().references(Profiles, #id, onDelete: KeyAction.cascade)();
+  TextColumn get operation => textEnum<SyncOperation>()();
+  DateTimeColumn get changedAt => dateTime()();
+
+  @override
+  Set<Column> get primaryKey => {entity, entityId};
+}
+
+/// Small device-local facts such as the last monitor run. Never secrets.
+@DataClassName('DeviceStateRow')
+class DeviceState extends Table {
+  TextColumn get key => text().withLength(min: 1, max: 64)();
+  TextColumn get value => text().withLength(max: 2000)();
+
+  @override
+  Set<Column> get primaryKey => {key};
+}
+
 /// Outgoing notifications; idempotent per (alert key, channel).
 @DataClassName('DeliveryRow')
 @TableIndex(name: 'deliveries_watch_time', columns: {#watchId, #createdAt})
@@ -138,6 +200,10 @@ class NotificationDeliveries extends Table {
   TextColumn get channel => textEnum<NotificationChannel>()();
   TextColumn get idempotencyKey => text().withLength(min: 1, max: 4200)();
   TextColumn get status => textEnum<DeliveryStatus>()();
+
+  /// Other dates that fired in the same check ("+3 more dates").
+  IntColumn get extraDates => integer().withDefault(const Constant(0))();
+  IntColumn get previousMinor => integer().nullable()();
   IntColumn get attempts => integer().withDefault(const Constant(0))();
   DateTimeColumn get nextAttemptAt => dateTime().nullable()();
 
