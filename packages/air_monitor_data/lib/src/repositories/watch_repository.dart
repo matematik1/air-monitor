@@ -190,20 +190,26 @@ final class WatchRepository {
         return true;
       });
 
-  /// Marks watches whose last possible departure has passed as expired, and
-  /// brings back those that expired only because the clock was wrong.
+  /// Marks active watches whose last possible departure has passed as
+  /// expired, and brings back those that expired only because the clock was
+  /// wrong. Paused ones are left alone: nobody could tell later that they
+  /// were paused. A trip of today or tomorrow is not brought back, or two
+  /// devices in different time zones would undo each other's change.
   Future<int> expireOutdated({required TravelDate today}) async {
     var count = 0;
     for (final w in await _db.select(_db.watches).get()) {
-      final bool isOver;
+      final TravelDate last;
       try {
-        isOver = TravelDate.parse(w.outboundDate).addDays(w.outboundFlexDays).isBefore(today);
+        last = TravelDate.parse(w.outboundDate).addDays(w.outboundFlexDays);
       } on Object {
         continue; // one unreadable watch must not stop the others
       }
-      final isExpired = w.status == WatchStatus.expired;
-      if (isOver == isExpired) continue;
-      final status = isOver ? WatchStatus.expired : WatchStatus.active;
+      final status = switch (w.status) {
+        WatchStatus.active when last.isBefore(today) => WatchStatus.expired,
+        WatchStatus.expired when today.addDays(1).isBefore(last) => WatchStatus.active,
+        _ => w.status,
+      };
+      if (status == w.status) continue;
       if (await setStatus(profileId: w.profileId, watchId: w.id, status: status)) count++;
     }
     return count;

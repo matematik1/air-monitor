@@ -228,6 +228,32 @@ void main() {
     expect(await engine.observations.history(profileId: profile.id, watchId: id), isNotEmpty);
   });
 
+  test('a clock that jumps leaves paused watches paused', () async {
+    final id = (await newWatch()).id;
+    await engine.watches.setStatus(profileId: profile.id, watchId: id, status: WatchStatus.paused);
+    final right = now;
+    now = DateTime.utc(2027, 9, 1);
+    await engine.runDue();
+    now = right;
+    await engine.runDue();
+    expect((await engine.watches.find(profileId: profile.id, watchId: id))!.status, WatchStatus.paused);
+  });
+
+  test('devices in two time zones agree that a trip is over', () async {
+    final id = (await newWatch()).id;
+    Future<WatchStatus> on(int day) async {
+      await engine.watches.expireOutdated(today: TravelDate(2027, 2, day));
+      return (await engine.watches.find(profileId: profile.id, watchId: id))!.status;
+    }
+
+    expect([await on(11), await on(10), await on(9), await on(8)], [
+      WatchStatus.expired,
+      WatchStatus.expired,
+      WatchStatus.expired,
+      WatchStatus.active,
+    ]);
+  });
+
   test('a time left in the future does not block checks', () async {
     final id = (await newWatch()).id;
     source.prices = {'2027-02-10': '100.00'};
@@ -247,9 +273,22 @@ void main() {
     now = now.add(const Duration(days: 20));
     await engine.runDue();
     expect(await engine.observations.history(profileId: profile.id, watchId: id), hasLength(1));
-    now = now.add(const Duration(hours: 13));
+    now = now.add(const Duration(days: 4));
     await engine.runDue();
     expect(await engine.observations.history(profileId: profile.id, watchId: id), isEmpty);
+  });
+
+  test('a price of unknown age that returns to an earlier value is news', () async {
+    final id = (await newWatch()).id;
+    source.uncertainty = const Duration(days: 7);
+    source.prices = {'2027-02-10': '100.00'};
+    await engine.runDue();
+    source.prices = {'2027-02-10': '90.00'};
+    await nextDay();
+    source.prices = {'2027-02-10': '100.00'};
+    await nextDay();
+    final history = await engine.observations.history(profileId: profile.id, watchId: id);
+    expect([for (final o in history) o.total.minorUnits], [10000, 9000, 10000]);
   });
 
   test('a price of unknown age causes no alert and is stored once', () async {

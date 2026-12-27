@@ -41,7 +41,7 @@ final class SyncRepository {
     if (row == null || rule == null) return null;
     return SyncRecord(
       id: id,
-      updatedAt: row.updatedAt.toUtc(),
+      updatedAt: _honest(row.updatedAt),
       data: {
         'watch': row.toJson()
           ..remove('profileId')
@@ -60,7 +60,7 @@ final class SyncRepository {
       id: id,
       parentId: row.watchId,
       updatedAt: row.observedAt.toUtc(),
-      pinnedAt: row.pinnedAt?.toUtc(),
+      pinnedAt: row.pinnedAt == null ? null : _honest(row.pinnedAt!),
       data: row.toJson()
         ..remove('profileId')
         ..remove('pinnedAt'),
@@ -74,20 +74,24 @@ final class SyncRepository {
     if (row == null) return null;
     return SyncRecord(
       id: profileId,
-      updatedAt: row.updatedAt.toUtc(),
+      updatedAt: _honest(row.updatedAt),
       data: row.toJson()
         ..remove('profileId')
         ..remove('updatedAt'),
     );
   }
 
-  /// Last writer wins, but a time from the future comes from a wrong clock:
-  /// such a local change must not hold off the others until then, and such a
-  /// cloud record is not taken at all.
-  bool _isNewer(DateTime cloud, DateTime? local) {
-    final latest = _clock().toUtc().add(_clockSlack);
-    if (cloud.isAfter(latest)) return false;
-    return local == null || local.toUtc().isAfter(latest) || cloud.isAfter(local.toUtc());
+  /// Last writer wins, but a local time from the future comes from a wrong
+  /// clock and must not hold off the others until then. The cloud refuses
+  /// such times itself; one that looks so here means that this clock is slow,
+  /// and skipping the record would lose it for good.
+  bool _isNewer(DateTime cloud, DateTime? local) =>
+      local == null || _honest(local).isBefore(local.toUtc()) || cloud.isAfter(local.toUtc());
+
+  /// [time], or now when it is a time the cloud would refuse.
+  DateTime _honest(DateTime time) {
+    final now = _clock().toUtc();
+    return time.toUtc().isAfter(now.add(_clockSlack)) ? now : time.toUtc();
   }
 
   /// The server accepts as much.
@@ -138,7 +142,7 @@ final class SyncRepository {
       final watch = await (_db.select(
         _db.watches,
       )..where((w) => w.id.equals(record.parentId ?? '') & w.profileId.equals(profileId))).getSingleOrNull();
-      if (watch == null || record.updatedAt.isAfter(_clock().toUtc().add(_clockSlack))) return false;
+      if (watch == null) return false;
       final known = await (_db.select(
         _db.priceObservations,
       )..where((o) => o.id.equals(record.id))).getSingleOrNull();

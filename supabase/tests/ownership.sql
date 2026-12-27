@@ -47,15 +47,16 @@ declare
   v_name text;
   v_sql text;
 begin
-  foreach v_name in array array['history', 'preferences', 'watch'] loop
+  foreach v_name in array array['preferences', 'watch'] loop
     v_sql := case v_name
-      when 'history' then $q$select public.push_observation(gen_random_uuid(), '10000000-0000-4000-8000-000000000001', '{}', now() + interval '1 day', null)$q$
       when 'preferences' then $q$select public.push_preferences('{}', now() + interval '1 day')$q$
       else $q$select public.push_watch(gen_random_uuid(), '{}', now() + interval '1 day')$q$ end;
     v_state := 'none';
     begin execute v_sql; exception when others then v_state := sqlstate; end;
     insert into results values (v_name || ' from the future is refused', v_state = '22023');
   end loop;
+  perform public.push_observation(gen_random_uuid(), '10000000-0000-4000-8000-000000000001', '{}', now() + interval '1 day', null);
+  insert into results values ('history from the future is not stored', (select count(*) = 1 from public.observations));
   -- 60 live watches; one of them deleted and replaced, then brought back.
   for i in 2..60 loop
     perform public.push_watch(('10000000-0000-4000-8000-0000000010' || lpad(i::text, 2, '0'))::uuid, '{}', now() - interval '1 hour');
@@ -70,14 +71,16 @@ begin
   perform public.push_watch('10000000-0000-4000-8000-000000001099', '{"n":2}', now());
   insert into results values ('editing works at the limit',
     (select data->>'n' = '2' from public.watches where id = '10000000-0000-4000-8000-000000001099'));
-  for i in 1..6 loop
-    perform public.push_observation(gen_random_uuid(), '10000000-0000-4000-8000-000000001099', '{}', now(), now());
+  for i in 1..5 loop
+    perform public.push_observation(('20000000-0000-4000-8000-0000000020' || lpad(i::text, 2, '0'))::uuid,
+      '10000000-0000-4000-8000-000000001099', '{}', now(), now() - interval '1 hour' + i * interval '1 minute');
   end loop;
-  v_state := 'none';
-  begin
-    perform public.push_observation(gen_random_uuid(), '10000000-0000-4000-8000-000000001099', '{}', now(), now());
-  exception when others then v_state := sqlstate; end;
-  insert into results values ('pins are limited', v_state = '54000');
+  insert into results values ('the newest three pins stay', (
+    select array_agg(right(id::text, 1) order by id) = array['3', '4', '5'] from public.observations where pinned_at is not null));
+  perform public.push_observation('20000000-0000-4000-8000-000000002099', '10000000-0000-4000-8000-000000001099', '{}', now() - interval '20 days', now());
+  perform public.push_observation('20000000-0000-4000-8000-000000002099', '10000000-0000-4000-8000-000000001099', '{}', now() - interval '20 days', null);
+  insert into results values ('an old price can be unpinned', (
+    select pinned_at is null from public.observations where id = '20000000-0000-4000-8000-000000002099'));
 end $$;
 -- Back to one watch with one price for the checks below.
 do $$ begin

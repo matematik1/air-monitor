@@ -328,8 +328,12 @@ void WebviewWinFloatingPlugin::HandleMethodCall(
 
   } else if (method_call.method_name().compare("clearCache") == 0) {
     auto all = arguments.find(flutter::EncodableValue("all"));
-    webview->clearCache(all != arguments.end() && std::get<bool>(all->second));
-    result->Success();
+    std::shared_ptr<flutter::MethodResult<flutter::EncodableValue>> shared_result = std::move(result);
+    auto hr = webview->clearCache(all != arguments.end() && std::get<bool>(all->second), [shared_result](bool ok) -> void {
+      if (ok) shared_result->Success();
+      else shared_result->Error("clearCache() error");
+    });
+    if (FAILED(hr)) shared_result->Error("clearCache() error");
   } else if (method_call.method_name().compare("clearCookies") == 0) {
     HRESULT hr = webview->clearCookies();
     result->Success(flutter::EncodableValue(SUCCEEDED(hr)));

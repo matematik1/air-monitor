@@ -174,7 +174,9 @@ final class DeliveryRepository {
     DateTime? lastDrop;
     final recent = <String>{};
     for (final row in rows) {
-      if (row.kind == AlertKind.priceDrop) lastDrop ??= row.createdAt.toUtc();
+      // One from the future would hide the honest ones behind it.
+      final isPast = !row.createdAt.isAfter(now.add(clockTolerance));
+      if (isPast && row.kind == AlertKind.priceDrop) lastDrop ??= row.createdAt.toUtc();
       if (isWithin(row.createdAt, now, const Duration(hours: 24))) recent.add(row.idempotencyKey);
     }
     return AlertHistory(lastDropAlertAt: lastDrop, alertsInLast24h: recent.length);

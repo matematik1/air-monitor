@@ -144,7 +144,26 @@ void main() {
     expect((await phone.watches.listForProfile(phone.profile.id)).map((w) => w.id), [good.id]);
   });
 
-  test('a tampered record can neither freeze the app nor come from the future', () async {
+  test('a slow clock loses nothing that others changed', () async {
+    final first = await pc.add();
+    now = now.add(const Duration(minutes: 5));
+    final second = await pc.add();
+    await pc.sync(cloud);
+    now = now.subtract(const Duration(hours: 5));
+    await phone.sync(cloud);
+    expect((await phone.watches.listForProfile(phone.profile.id)).map((w) => w.id).toSet(), {first.id, second.id});
+  });
+
+  test('a change made with a clock ahead is sent as made now', () async {
+    final right = now;
+    now = now.add(const Duration(days: 30));
+    final id = (await pc.add()).id;
+    now = right;
+    await pc.sync(cloud);
+    expect(cloud.watches[id]!.$1.updatedAt, right);
+  });
+
+  test('a tampered record cannot freeze the app', () async {
     final good = await pc.add();
     await pc.sync(cloud);
     final record = cloud.watches[good.id]!.$1;
@@ -153,7 +172,6 @@ void main() {
         cloud.watches[id] = (SyncRecord(id: id, data: {...record.data, 'watch': watch}, updatedAt: at), false, 9);
     plant('00000000-0000-4000-8000-00000000000c', {...base, 'outboundFlexDays': 9000}, record.updatedAt);
     plant('00000000-0000-4000-8000-00000000000d', {...base, 'adults': 400}, record.updatedAt);
-    plant('00000000-0000-4000-8000-00000000000e', base, now.add(const Duration(days: 30)));
     await phone.sync(cloud);
     expect((await phone.watches.listForProfile(phone.profile.id)).map((w) => w.id), [good.id]);
   });

@@ -1,13 +1,14 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:air_monitor_data/air_monitor_data.dart';
 import 'package:path_provider/path_provider.dart';
 
 import '../../app/app_config.dart';
 import '../../app/app_services.dart';
 
 /// Newest prices of one watch that fit into the file.
-const int _maxHistory = 5000;
+const int _maxHistory = ObservationRepository.maxHistory;
 
 /// Writes the profile's data as readable JSON (GDPR-style export). Returns
 /// the file path.

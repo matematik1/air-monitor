@@ -70,6 +70,10 @@ final class ObservationRepository {
   final DateTime Function() _clock;
   late final SyncQueueRepository _queue = SyncQueueRepository(_db, clock: _clock);
 
+  /// Newest prices of one watch that a caller may ask for; one more tells
+  /// whether there are others.
+  static const int maxHistory = 5000;
+
   /// Runs [action] so that either everything it stores stays or nothing.
   Future<T> atomically<T>(Future<T> Function() action) => _db.transaction(action);
 
@@ -115,21 +119,29 @@ final class ObservationRepository {
     // time is only the time of asking and says nothing.
     final uncertainty = offer.ageUncertainty;
     final isUndated = uncertainty != null && uncertainty >= const Duration(days: 1);
-    final since = offer.observedAt.subtract(uncertainty ?? Duration.zero);
-    final duplicate =
+    final total = offer.price.total.minorUnits;
+    final known =
         await (_db.select(_db.priceObservations)
               ..where(
                 (o) =>
                     o.watchId.equals(watchId) &
                     o.comparabilityKey.equals(key) &
                     (isUndated
-                        ? o.ageUncertaintyMinutes.equals(uncertainty.inMinutes) & o.observedAt.isBiggerThanValue(since)
-                        : o.observedAt.equals(offer.observedAt)) &
-                    o.totalMinor.equals(offer.price.total.minorUnits),
+                        ? o.providerId.equals(offer.providerId)
+                        : o.observedAt.equals(offer.observedAt) & o.totalMinor.equals(total)),
               )
+              ..orderBy([(o) => OrderingTerm.desc(o.observedAt)])
               ..limit(1))
             .getSingleOrNull();
-    if (duplicate != null) return duplicate.id;
+    // Of undated findings only the newest counts: a price that went back to
+    // an earlier value is news.
+    final isKnown =
+        known != null &&
+        (!isUndated ||
+            known.totalMinor == total &&
+                known.ageUncertaintyMinutes == uncertainty.inMinutes &&
+                isWithin(known.observedAt, offer.observedAt, uncertainty));
+    if (isKnown) return known.id;
 
     final carriers = <String>{
       for (final s in itinerary.outbound.segments) s.carrier,
@@ -196,7 +208,7 @@ final class ObservationRepository {
         await (_db.select(_db.priceObservations)
               ..where((o) => o.profileId.equals(profileId) & o.watchId.equals(watchId))
               ..orderBy([(o) => OrderingTerm.desc(o.observedAt)])
-              ..limit(limit.clamp(1, 500)))
+              ..limit(limit.clamp(1, maxHistory + 1)))
             .get();
     return _readable(rows);
   }
@@ -253,6 +265,10 @@ final class ObservationRepository {
         await (_db.update(
           _db.priceObservations,
         )..where((o) => o.id.isIn(plan.unpinIds))).write(const PriceObservationsCompanion(pinnedAt: Value(null)));
+        // The cloud keeps pins for ever, so it has to learn about these too.
+        for (final o in candidates.where((o) => plan.unpinIds.contains(o.id) && !plan.deleteIds.contains(o.id))) {
+          await _queue.changed(SyncEntity.observation, o.id, o.profileId);
+        }
       }
       return plan;
     });
@@ -275,7 +291,7 @@ final class ObservationRepository {
       return false;
     }
     final since = await device.readTime(DeviceStateRepository.clockJump);
-    if (since == null || now.isBefore(since) || now.difference(since) > _maxJump) {
+    if (since == null || now.isBefore(since)) {
       await device.writeTime(DeviceStateRepository.clockJump, now);
       return false;
     }

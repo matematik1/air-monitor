@@ -178,10 +178,10 @@ final class AppController extends ChangeNotifier {
     for (final profile in await services.profiles.list()) {
       await services.profiles.delete(profile.id);
     }
-    await forgetBrowser?.call();
     await switchProfile(
       await services.profiles.ensureGuest(locale: old.locale, displayCurrency: old.displayCurrency, market: old.market),
     );
+    await forgetBrowser?.call();
   }
 
   Future<bool> deleteAccount() async {
@@ -190,7 +190,6 @@ final class AppController extends ChangeNotifier {
     final accountProfile = _profile;
     if (!await account.deleteAccount()) return false;
     await services.profiles.delete(accountProfile.id);
-    await forgetBrowser?.call();
     await switchProfile(
       await services.profiles.ensureGuest(
         locale: accountProfile.locale,
@@ -198,6 +197,7 @@ final class AppController extends ChangeNotifier {
         market: accountProfile.market,
       ),
     );
+    await forgetBrowser?.call();
     return true;
   }
 
@@ -226,9 +226,13 @@ final class AppController extends ChangeNotifier {
     var results = const <WatchCheckResult>[];
     try {
       final now = services.clock();
-      results = await services.monitor.runDue(force: force, profileIds: await _present());
+      final present = await _present();
+      results = await services.monitor.runDue(force: force, profileIds: present);
       if (results.isNotEmpty) await services.device.writeTime(DeviceStateRepository.lastMonitorRun, now);
-      if (results.any((r) => r.error == null)) {
+      // With nothing to check the monitor is as healthy as it can be.
+      final isHealthy =
+          results.any((r) => r.error == null) || (await services.watches.listActive(profileIds: present)).isEmpty;
+      if (isHealthy) {
         await services.device.writeTime(DeviceStateRepository.lastMonitorSuccess, now);
       }
     } on Object {

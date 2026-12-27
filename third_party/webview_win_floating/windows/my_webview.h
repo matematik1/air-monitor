@@ -71,7 +71,7 @@ public:
 	virtual void reload() = 0;
 	virtual void cancelNavigate() = 0;
 
-	virtual HRESULT clearCache(bool all) = 0;
+	virtual HRESULT clearCache(bool all, std::function<void(bool)> callback) = 0;
 	virtual HRESULT clearCookies() = 0;
 
 	virtual HRESULT suspend() = 0;

@@ -72,7 +72,13 @@ final class WindowsKeyFile implements DatabaseKeyStore {
       }
     }
     final key = await _shared.read();
-    if (key != null) await _save(key);
+    if (key != null) {
+      try {
+        await _save(key);
+      } on Exception {
+        // A full disk must not lock the user out; the next start tries again.
+      }
+    }
     return key;
   }
 

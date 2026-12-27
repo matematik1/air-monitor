@@ -77,7 +77,7 @@ public:
     void reload();
     void cancelNavigate();
 
-    HRESULT clearCache(bool all);
+    HRESULT clearCache(bool all, std::function<void(bool)> callback);
     HRESULT clearCookies();
 
 	HRESULT suspend();
@@ -691,19 +691,24 @@ template<class T> wil::com_ptr<T> MyWebViewImpl::getProfile() {
     return pProfile.try_query<T>();
 }
 
-HRESULT MyWebViewImpl::clearCache(bool all)
+HRESULT MyWebViewImpl::clearCache(bool all, std::function<void(bool)> callback)
 {
     HRESULT hr = E_FAIL;
     auto pProfile_2 = getProfile<ICoreWebView2Profile2>();
     if (pProfile_2 != NULL) {
         // Air Monitor patch: the result page addresses hold the user's trips,
         // while the cookies hold only the answer to Google's question.
-        hr = all ? pProfile_2->ClearBrowsingDataAll(NULL)
+        auto done = Callback<ICoreWebView2ClearBrowsingDataCompletedHandler>(
+            [callback](HRESULT error) -> HRESULT {
+                callback(SUCCEEDED(error));
+                return S_OK;
+            });
+        hr = all ? pProfile_2->ClearBrowsingDataAll(done.Get())
                  : pProfile_2->ClearBrowsingData(
                        static_cast<COREWEBVIEW2_BROWSING_DATA_KINDS>(
                            COREWEBVIEW2_BROWSING_DATA_KINDS_BROWSING_HISTORY |
                            COREWEBVIEW2_BROWSING_DATA_KINDS_DISK_CACHE),
-                       NULL);
+                       done.Get());
     }
     return hr;
 }

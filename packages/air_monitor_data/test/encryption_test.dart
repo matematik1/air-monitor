@@ -86,7 +86,7 @@ void main() {
     final key = await obtainDatabaseKey(store, databaseExists: false);
     expect(await obtainDatabaseKey(store, databaseExists: true), key);
 
-    await store.delete();
+    await store.setAside('lost');
     expect(() => obtainDatabaseKey(store, databaseExists: true), throwsA(isA<DatabaseKeyMissing>()));
   });
 

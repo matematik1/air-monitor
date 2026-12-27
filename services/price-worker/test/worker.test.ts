@@ -483,7 +483,10 @@ describe("limits", () => {
   it("limits a whole IPv6 site, not only its networks", async () => {
     expect((await next("2001:db8:1:1::1")).status).toBe(200);
     await setUsage(240, 240);
+    const rows = "SELECT COUNT(*) AS n FROM client_usage";
+    const before = await db.prepare(rows).first();
     expect((await next("2001:db8:1:2::1")).status).toBe(429);
+    expect(await db.prepare(rows).first()).toEqual(before);
     expect((await next("2001:db8:2:1::1")).status).toBe(200);
   });
 

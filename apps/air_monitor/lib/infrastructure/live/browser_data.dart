@@ -52,11 +52,14 @@ abstract final class BrowserData {
   static Future<void> forget() async {
     if (!Platform.isWindows && !Platform.isAndroid) return;
     try {
-      if (Platform.isWindows) await File('${(await folder()).path}.wipe').create(recursive: true);
+      final marker = File('${(await folder()).path}.wipe');
+      if (Platform.isWindows) await marker.create(recursive: true);
       final browser = await createBrowser().timeout(_patience);
       await browser.clearLocalStorage().timeout(_patience);
       await browser.clearCache().timeout(_patience);
       if (Platform.isAndroid) await WebViewCookieManager().clearCookies().timeout(_patience);
+      // Done for sure; an answer given to Google from now on is to stay.
+      if (await marker.exists()) await marker.delete();
     } on Object {
       // On Windows the next start removes the whole folder.
     }

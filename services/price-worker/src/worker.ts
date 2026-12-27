@@ -78,8 +78,9 @@ async function route(request: Request, env: Env, deps: Deps): Promise<Response> 
   if (cached !== null) return faresResponse(query, cached, true);
 
   const address = request.headers.get("CF-Connecting-IP") ?? "unknown";
-  await countRequest(networkOf(address), 1, salt, env, deps);
+  // The site first: once it is spent, refusals write nothing at all.
   if (isIpv6(address)) await countRequest(networkOf(address, 48), SITE_LIMIT_FACTOR, salt, env, deps);
+  await countRequest(networkOf(address), 1, salt, env, deps);
 
   return await getFares(query, token, env, deps);
 }
