@@ -69,6 +69,7 @@ test('stops at the Telegram rate limit and keeps the rest queued', async () => {
   state.failFor = { 1: 429 };
   await deliver();
   assert.deepEqual(state.rpc.at(-1).body.p_sent, []);
+  assert.deepEqual(state.rpc.at(-1).body.p_untried, ['a', 'b']);
   assert.equal(state.sent.length, 0);
 });
 
@@ -77,6 +78,14 @@ test('confirms what was sent before the connection broke', async () => {
   state.failFor = { 2: 'network' };
   await assert.rejects(deliver());
   assert.deepEqual(state.rpc.at(-1).body.p_sent, ['a']);
+  assert.deepEqual(state.rpc.at(-1).body.p_untried, []);
+});
+
+test('a refused text disconnects nobody, a missing chat does', async () => {
+  state.answers.bot_claim = [{ id: 'a', chat_id: 1, body: '1' }, { id: 'b', chat_id: 2, body: '2' }];
+  state.failFor = { 1: 400, 2: [400, 'Bad Request: chat not found'] };
+  await deliver();
+  assert.deepEqual(state.rpc.at(-1).body.p_blocked, [2]);
 });
 
 test('an idle minute makes one call only', async () => {

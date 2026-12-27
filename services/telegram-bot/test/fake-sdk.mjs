@@ -1,5 +1,5 @@
 export class BotApiError extends Error {
-  constructor(code) { super(`telegram ${code}`); this.code = code; }
+  constructor(code, description = '') { super(`telegram ${code}`); this.code = code; this.description = description; }
 }
 export const state = { sent: [], rpc: [], answers: {}, status: 200, failFor: {}, kv: new Map(), counters: new Map() };
 export function reset() {
@@ -11,7 +11,7 @@ export const api = {
   async sendMessage(m) {
     const code = state.failFor[m.chat_id];
     if (code === 'network') throw new TypeError('fetch failed');
-    if (code) throw new BotApiError(code);
+    if (code) throw new BotApiError(...[code].flat());
     state.sent.push(m);
   },
   async getMe() { return { username: 'air_test_bot' }; },

@@ -56,8 +56,21 @@ set local role anon;
 insert into v select 'claimed', count(*)::text || ':' || min(chat_id)::text from public.bot_claim(repeat('s', 40));
 insert into r values
   ('bot receives one message for the chat', (select val = '1:777' from v where k = 'claimed')),
-  ('leased message is not given twice', (select count(*) = 0 from public.bot_claim(repeat('s', 40)))),
-  ('stop unlinks', public.bot_stop(repeat('s', 40), 777));
+  ('leased message is not given twice', (select count(*) = 0 from public.bot_claim(repeat('s', 40))));
+reset role;
+insert into v select 'k1', id::text from bot.outbox where alert_key = 'k1';
+insert into r values
+  ('the code hash has a key', (select count(*) = 1 from bot.config where key = 'code_pepper' and length(value) = 64));
+set local role anon;
+select public.bot_ack(repeat('s', 40), '{}', '{}', array[(select val::uuid from v where k = 'k1')]);
+reset role;
+insert into r values ('an untried message costs no attempt', (select attempts = 0 and leased_until is null from bot.outbox where alert_key = 'k1'));
+set local role anon;
+insert into v select 'again', count(*)::text from public.bot_claim(repeat('s', 40));
+insert into r values ('an untried message is offered again', (select val = '1' from v where k = 'again'));
+insert into r values ('stop unlinks', public.bot_stop(repeat('s', 40), 777));
+reset role;
+insert into r values ('stop deletes waiting texts', (select count(*) = 0 from bot.outbox where owner_id = '00000000-0000-4000-8000-0000000000a1'));
 set local role authenticated;
 insert into r values ('after stop not linked', not public.telegram_status());
 select string_agg(check_name || ': ' || case when ok then 'OK' else 'FAILED' end, E'\n') as report from r;

@@ -3,4 +3,4 @@
 $env:XDG_CONFIG_HOME = Join-Path $env:USERPROFILE '.air-monitor-cloud'
 $env:WRANGLER_HIDE_BANNER = 'true'
 Set-Location $PSScriptRoot
-npx wrangler secret put TRAVELPAYOUTS_TOKEN
+npx --no-install wrangler secret put TRAVELPAYOUTS_TOKEN

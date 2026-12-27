@@ -98,6 +98,7 @@ describe("validation", () => {
     ["lowercase airport", query({ origin: "krk" })],
     ["long airport", query({ origin: "KRKK" })],
     ["same airports", query({ destination: "KRK" })],
+    ["an invented airport", query({ origin: "QQQ" })],
     ["impossible month", query({ depart: "2027-13" })],
     ["month zero", query({ depart: "2027-00" })],
     ["a full date", query({ depart: "2027-02-10" })],
@@ -227,7 +228,6 @@ describe("fares", () => {
     ["a search date that disagrees", linkFoundAt("2026-12-26T06:00:00Z", "2026-12-20")],
     ["a random id", linkFoundAt("2026-12-26T06:00:00Z").replace("-8030-", "-4030-")],
     ["a time in the future", linkFoundAt("2026-12-26T11:00:00Z")],
-    ["a time over a week ago", linkFoundAt("2026-12-18T06:00:00Z")],
   ])("leaves the age unknown with %s", async (_name, link) => {
     app.prices = () => ok([ticket({ link })]);
     expect((await firstFare(await app.fares()))["foundAt"]).toBeNull();
@@ -239,6 +239,11 @@ describe("fares", () => {
     ["markup in the agency", { gate: "<b>x</b>" }],
   ])("drops a price with %s, because it is an estimate", async (_name, change) => {
     app.prices = () => ok([ticket(change)]);
+    expect(await (await app.fares()).json()).toMatchObject({ fares: [] });
+  });
+
+  it("drops a price that is provably over a week old", async () => {
+    app.prices = () => ok([ticket({ link: linkFoundAt("2026-12-18T06:00:00Z") })]);
     expect(await (await app.fares()).json()).toMatchObject({ fares: [] });
   });
 
@@ -414,48 +419,97 @@ describe("limits", () => {
       .run();
   }
 
-  it("allows 60 requests per hour", async () => {
-    for (let i = 0; i < 60; i++) expect((await app.fares()).status).toBe(200);
-    const blocked = await app.fares();
-    expect(blocked.headers.get("Retry-After")).toBe(String(45 * 60));
-    await expectError(blocked, 429, "rate_limited");
-    expect((await app.fares(ONE_WAY, "198.51.100.9")).status).toBe(200);
-
-    app.now += 45 * 60_000;
-    expect((await app.fares()).status).toBe(200);
+  /** Every call is another search, so none is answered from the cache. */
+  let serial = 0;
+  const next = (ip?: string) => {
+    const [from, to] = [["KRK", "WAW", "GDN", "KTW"], ["LHR", "CDG", "BCN", "FCO", "VIE", "ATH"]];
+    const n = serial++;
+    const query = new URLSearchParams({
+      origin: from[n % 4] ?? "",
+      destination: to[Math.floor(n / 4) % 6] ?? "",
+      depart: `2027-0${1 + (Math.floor(n / 24) % 9)}`,
+      currency: "eur",
+    });
+    return app.fares(query.toString(), ip);
+  };
+  beforeEach(() => {
+    serial = 0;
   });
 
-  it("allows 400 requests per day", async () => {
-    await app.fares();
+  it("allows 60 new searches per hour", async () => {
+    for (let i = 0; i < 60; i++) expect((await next()).status).toBe(200);
+    const blocked = await next();
+    expect(blocked.headers.get("Retry-After")).toBe(String(45 * 60));
+    await expectError(blocked, 429, "rate_limited");
+    expect((await next("198.51.100.9")).status).toBe(200);
+
+    app.now += 45 * 60_000;
+    expect((await next()).status).toBe(200);
+  });
+
+  it("allows 400 new searches per day", async () => {
+    await next();
     await setUsage(1, 399);
-    expect((await app.fares()).status).toBe(200);
-    const blocked = await app.fares();
+    expect((await next()).status).toBe(200);
+    const blocked = await next();
     expect(blocked.headers.get("Retry-After")).toBe(String(13.75 * 3600));
     await expectError(blocked, 429, "rate_limited");
 
     app.now += HOUR;
-    expect((await app.fares()).status).toBe(429);
+    expect((await next()).status).toBe(429);
     app.now = Date.parse("2026-12-27T00:00:00Z");
-    expect((await app.fares()).status).toBe(200);
+    expect((await next()).status).toBe(200);
   });
 
-  it("does not write to D1 for refused requests", async () => {
+  it("answers from the cache without counting or writing", async () => {
     await app.fares();
     await setUsage(60, 60);
-    await app.fares();
-    await app.fares();
+    expect(await (await app.fares()).json()).toMatchObject({ cached: true });
+    expect((await next()).status).toBe(429);
     expect(await db.prepare("SELECT hour_count, day_count FROM client_usage").first()).toEqual({
       hour_count: 60,
       day_count: 60,
     });
   });
 
-  it("counts concurrent requests exactly", async () => {
-    await app.fares();
+  it("counts concurrent searches exactly", async () => {
+    await next();
     await setUsage(55, 55);
-    const responses = await Promise.all(Array.from({ length: 10 }, () => app.fares()));
+    const responses = await Promise.all(Array.from({ length: 10 }, () => next()));
     expect(responses.filter(({ status }) => status === 200)).toHaveLength(5);
     expect(responses.filter(({ status }) => status === 429)).toHaveLength(5);
+  });
+
+  it("limits a whole IPv6 site, not only its networks", async () => {
+    expect((await next("2001:db8:1:1::1")).status).toBe(200);
+    await setUsage(240, 240);
+    expect((await next("2001:db8:1:2::1")).status).toBe(429);
+    expect((await next("2001:db8:2:1::1")).status).toBe(200);
+  });
+
+  it("pauses every search when Aviasales asks to slow down", async () => {
+    app.prices = () => new Response("", { status: 429, headers: { "Retry-After": "120" } });
+    await expectError(await next(), 503, "upstream_rate_limited");
+    app.prices = () => ok([ticket()]);
+    app.now += 60_000;
+    const blocked = await next();
+    expect(blocked.headers.get("Retry-After")).toBe("60");
+    await expectError(blocked, 503, "upstream_rate_limited");
+    expect(app.calls).toHaveLength(1);
+    await app.runCron();
+    expect((await next()).status).toBe(503);
+    app.now += 60_000;
+    expect((await next()).status).toBe(200);
+  });
+
+  it("spreads the daily budget over the hours", async () => {
+    await db
+      .prepare("INSERT INTO upstream_usage (day, calls) VALUES ('2026-12-26T10', 999)")
+      .run();
+    expect((await next()).status).toBe(200);
+    await expectError(await next(), 503, "quota_exhausted");
+    app.now += HOUR;
+    expect((await next()).status).toBe(200);
   });
 
   it("stores only a salted hash of the address", async () => {
@@ -465,7 +519,7 @@ describe("limits", () => {
     expect(JSON.stringify(row)).not.toContain(CLIENT_IP);
 
     app.env.RATE_LIMIT_SALT = `${SALT}-other`;
-    await app.fares();
+    await app.fares(ROUND_TRIP);
     const { results } = await db.prepare("SELECT DISTINCT client_hash FROM client_usage").all();
     expect(results).toHaveLength(2);
   });
@@ -500,9 +554,9 @@ describe("limits", () => {
     expect(app.calls).toHaveLength(0);
   });
 
-  it("uses a cap of 20000 calls by default", async () => {
+  it("uses a cap of 8000 calls by default", async () => {
     await db
-      .prepare("INSERT INTO upstream_usage (day, calls) VALUES ('2026-12-26', 19999)")
+      .prepare("INSERT INTO upstream_usage (day, calls) VALUES ('2026-12-26', 7999)")
       .run();
     expect((await app.fares()).status).toBe(200);
     await expectError(await app.fares(ROUND_TRIP), 503, "quota_exhausted");
@@ -517,7 +571,11 @@ describe("limits", () => {
     const days = await db
       .prepare("SELECT day FROM client_usage UNION ALL SELECT day FROM upstream_usage")
       .all();
-    expect(days.results).toEqual([{ day: "2026-12-28" }, { day: "2026-12-28" }]);
+    expect(days.results).toEqual([
+      { day: "2026-12-28" },
+      { day: "2026-12-28" },
+      { day: "2026-12-28T10" },
+    ]);
     const count = "SELECT COUNT(*) AS n FROM fare_cache";
     expect(await db.prepare(count).first()).toEqual({ n: 2 });
 

@@ -36,8 +36,15 @@ export const MARKET = "ua";
 
 export const CLIENT_HOURLY_LIMIT = 60;
 export const CLIENT_DAILY_LIMIT = 400;
+/** One subscriber may own a whole IPv6 /48; it gets this many /64 shares. */
+export const SITE_LIMIT_FACTOR = 4;
 
-export const DEFAULT_UPSTREAM_DAILY_CAP = 20_000;
+export const DEFAULT_UPSTREAM_DAILY_CAP = 8_000;
+/**
+ * Keeps one bad hour from using up the day, and the stored answers of two
+ * hours (the clean-up is hourly) well below the 500 MB of a free database.
+ */
+export const UPSTREAM_HOURLY_CAP = 1_000;
 export const MAX_UPSTREAM_BODY_BYTES = 1_048_576;
 /** Fares kept per month; a month of single dates needs 31. */
 export const MAX_MONTH_FARES = 200;

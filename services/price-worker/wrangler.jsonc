@@ -7,8 +7,8 @@
   "compatibility_flags": ["fetch_redirect_error"],
   "workers_dev": true,
   "preview_urls": false,
-  "triggers": { "crons": ["17 3 * * *"] },
-  "vars": { "UPSTREAM_DAILY_CAP": 20000 },
+  "triggers": { "crons": ["17 * * * *"] },
+  "vars": { "UPSTREAM_DAILY_CAP": 8000 },
   // Values are set with `wrangler secret put`, never here.
   "secrets": { "required": ["TRAVELPAYOUTS_TOKEN", "RATE_LIMIT_SALT"] },
   "d1_databases": [

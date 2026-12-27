@@ -38,6 +38,56 @@ select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-0000000
 insert into results values
   ('stranger could not change it', (select data->>'n' = '1' and deleted_at is null from public.watches)),
   ('stranger could not add history', (select count(*) = 1 from public.observations));
+select public.push_watch('10000000-0000-4000-8000-0000000000ff', '{}', now(), true);
+insert into results values
+  ('deleting the unknown leaves nothing', (select count(*) = 1 from public.watches));
+do $$
+declare
+  v_state text;
+  v_name text;
+  v_sql text;
+begin
+  foreach v_name in array array['history', 'preferences', 'watch'] loop
+    v_sql := case v_name
+      when 'history' then $q$select public.push_observation(gen_random_uuid(), '10000000-0000-4000-8000-000000000001', '{}', now() + interval '1 day', null)$q$
+      when 'preferences' then $q$select public.push_preferences('{}', now() + interval '1 day')$q$
+      else $q$select public.push_watch(gen_random_uuid(), '{}', now() + interval '1 day')$q$ end;
+    v_state := 'none';
+    begin execute v_sql; exception when others then v_state := sqlstate; end;
+    insert into results values (v_name || ' from the future is refused', v_state = '22023');
+  end loop;
+  -- 60 live watches; one of them deleted and replaced, then brought back.
+  for i in 2..60 loop
+    perform public.push_watch(('10000000-0000-4000-8000-0000000010' || lpad(i::text, 2, '0'))::uuid, '{}', now() - interval '1 hour');
+  end loop;
+  perform public.push_watch('10000000-0000-4000-8000-000000001002', '{}', now() - interval '50 minutes', true);
+  perform public.push_watch('10000000-0000-4000-8000-000000001099', '{}', now() - interval '40 minutes');
+  v_state := 'none';
+  begin
+    perform public.push_watch('10000000-0000-4000-8000-000000001002', '{}', now());
+  exception when others then v_state := sqlstate; end;
+  insert into results values ('a deleted watch cannot come back over the limit', v_state = '54000');
+  perform public.push_watch('10000000-0000-4000-8000-000000001099', '{"n":2}', now());
+  insert into results values ('editing works at the limit',
+    (select data->>'n' = '2' from public.watches where id = '10000000-0000-4000-8000-000000001099'));
+  for i in 1..6 loop
+    perform public.push_observation(gen_random_uuid(), '10000000-0000-4000-8000-000000001099', '{}', now(), now());
+  end loop;
+  v_state := 'none';
+  begin
+    perform public.push_observation(gen_random_uuid(), '10000000-0000-4000-8000-000000001099', '{}', now(), now());
+  exception when others then v_state := sqlstate; end;
+  insert into results values ('pins are limited', v_state = '54000');
+end $$;
+-- Back to one watch with one price for the checks below.
+do $$ begin
+  for i in 2..99 loop
+    perform public.push_watch(('10000000-0000-4000-8000-0000000010' || lpad(i::text, 2, '0'))::uuid, '{}', now() + interval '1 minute', true);
+  end loop;
+end $$;
+reset role;
+delete from public.watches where id <> '10000000-0000-4000-8000-000000000001';
+set local role authenticated;
 select public.push_watch('10000000-0000-4000-8000-000000000001', '{}', now() - interval '3 hours', true);
 insert into results values
   ('older deletion changes nothing', (select deleted_at is null from public.watches)

@@ -1,5 +1,5 @@
 import { searchMonth } from "./aviasales";
-import { clientHash } from "./client-id";
+import { clientHash, isIpv6, networkOf } from "./client-id";
 import {
   DAY_MS,
   type Deps,
@@ -8,7 +8,10 @@ import {
   LEASE_MAX_POLLS,
   LEASE_POLL_MS,
   MAX_AGE_HOURS,
+  HOUR_MS,
   MIN_SALT_LENGTH,
+  SITE_LIMIT_FACTOR,
+  UPSTREAM_HOURLY_CAP,
   upstreamDailyCap,
 } from "./config";
 import { ApiError, errorResponse, jsonResponse } from "./http";
@@ -17,13 +20,15 @@ import {
   type CachedFares,
   consumeClientQuota,
   deleteExpired,
+  pausedFor,
+  pauseUntil,
   readFreshFares,
   releaseLease,
   reserveUpstreamCalls,
   saveFares,
   secondsUntilNext,
 } from "./store";
-import { cacheKey, type FareQuery, parseFareQuery } from "./validation";
+import { cacheKey, type FareQuery, parseFareQuery, utcDay } from "./validation";
 
 export interface PriceWorker {
   fetch(request: Request, env: Env): Promise<Response>;
@@ -68,11 +73,27 @@ async function route(request: Request, env: Env, deps: Deps): Promise<Response> 
   const salt = env.RATE_LIMIT_SALT?.trim() ?? "";
   if (token === "" || salt.length < MIN_SALT_LENGTH) throw new ApiError("not_configured");
 
-  const client = await clientHash(request.headers.get("CF-Connecting-IP") ?? "unknown", salt);
-  const retryAfter = await consumeClientQuota(env.DB, client, deps.now());
-  if (retryAfter !== null) throw new ApiError("rate_limited", retryAfter);
+  // Before any write: a full database must not take stored answers down too.
+  const cached = await readFreshFares(env.DB, cacheKey(query), deps.now());
+  if (cached !== null) return faresResponse(query, cached, true);
+
+  const address = request.headers.get("CF-Connecting-IP") ?? "unknown";
+  await countRequest(networkOf(address), 1, salt, env, deps);
+  if (isIpv6(address)) await countRequest(networkOf(address, 48), SITE_LIMIT_FACTOR, salt, env, deps);
 
   return await getFares(query, token, env, deps);
+}
+
+async function countRequest(
+  network: string,
+  factor: number,
+  salt: string,
+  env: Env,
+  deps: Deps,
+): Promise<void> {
+  const client = await clientHash(network, salt);
+  const retryAfter = await consumeClientQuota(env.DB, client, deps.now(), factor);
+  if (retryAfter !== null) throw new ApiError("rate_limited", retryAfter);
 }
 
 async function getFares(
@@ -111,11 +132,26 @@ async function fetchFares(
   deps: Deps,
 ): Promise<CachedFares> {
   const now = deps.now();
-  const cap = upstreamDailyCap(env);
-  if (!(await reserveUpstreamCalls(env.DB, 1, cap, now))) {
+  const paused = await pausedFor(env.DB, now);
+  if (paused !== null) throw new ApiError("upstream_rate_limited", paused);
+  const day = utcDay(now);
+  const hour = `${day}T${new Date(now).toISOString().slice(11, 13)}`;
+  if (!(await reserveUpstreamCalls(env.DB, 1, UPSTREAM_HOURLY_CAP, hour))) {
+    throw new ApiError("quota_exhausted", secondsUntilNext(HOUR_MS, now));
+  }
+  if (!(await reserveUpstreamCalls(env.DB, 1, upstreamDailyCap(env), day))) {
     throw new ApiError("quota_exhausted", secondsUntilNext(DAY_MS, now));
   }
-  const fares = await searchMonth(query, token, deps);
+  let fares;
+  try {
+    fares = await searchMonth(query, token, deps);
+  } catch (error) {
+    if (error instanceof ApiError && error.code === "upstream_rate_limited") {
+      // The source asked everyone behind this key to wait, not one search.
+      await pauseUntil(env.DB, deps.now() + (error.retryAfterSeconds ?? 60) * 1000).catch(() => undefined);
+    }
+    throw error;
+  }
   return { fetchedAt: deps.now(), faresJson: JSON.stringify(fares) };
 }
 

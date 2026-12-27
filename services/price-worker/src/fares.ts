@@ -88,6 +88,8 @@ function parseTicket(item: Item, query: FareQuery, now: number): Fare | null {
 
   const rawFlightNumber = item["flight_number"];
   const path = safePath(item["link"]);
+  const foundAt = path === null ? null : foundAtFromPath(path, now);
+  if (foundAt === "outdated") return null;
 
   return {
     departDate: localDate(departureAt),
@@ -107,7 +109,7 @@ function parseTicket(item: Item, query: FareQuery, now: number): Fare | null {
     durationMinutes: duration(item["duration"]),
     durationToMinutes: duration(item["duration_to"]),
     durationBackMinutes: isRoundTrip ? duration(item["duration_back"]) : null,
-    foundAt: path === null ? null : foundAtFromPath(path, now),
+    foundAt,
     seller,
     path,
   };
@@ -120,16 +122,18 @@ const SEARCH_DATE = /[?&]search_date=(\d{2})(\d{2})(\d{4})(?:&|$)/;
  * When the price was found. The API has no such field for this method, but the
  * ticket link carries a time-ordered price id and the day of the search. The
  * time is used only if both agree (UTC, one day of tolerance for time zones);
- * otherwise the age is honestly unknown.
+ * otherwise the age is honestly unknown. A price that is provably older than
+ * seven days is "outdated": it must not pass for one of unknown age.
  */
-export function foundAtFromPath(path: string, now: number): string | null {
+export function foundAtFromPath(path: string, now: number): string | "outdated" | null {
   const id = PRICE_ID.exec(path);
   const day = SEARCH_DATE.exec(path);
   if (id === null || day === null) return null;
   const epochMs = Number.parseInt(`${id[1]}${id[2]}`, 16);
   const searchDay = Date.UTC(Number(day[3]), Number(day[2]) - 1, Number(day[1]));
   if (epochMs < searchDay - DAY_MS || epochMs >= searchDay + 2 * DAY_MS) return null;
-  if (epochMs > now + CLOCK_SKEW_MS || epochMs < now - MAX_FOUND_AGE_MS) return null;
+  if (epochMs > now + CLOCK_SKEW_MS) return null;
+  if (epochMs < now - MAX_FOUND_AGE_MS) return "outdated";
   return new Date(Math.min(epochMs, now)).toISOString();
 }
 

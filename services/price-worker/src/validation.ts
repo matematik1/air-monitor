@@ -1,5 +1,6 @@
 import { DAY_MS } from "./config";
 import { ApiError } from "./http";
+import { isKnownPlace } from "./places";
 
 export interface FareQuery {
   origin: string;
@@ -44,6 +45,7 @@ export function parseFareQuery(params: URLSearchParams, now: number): FareQuery 
   const origin = values.get("origin") ?? "";
   const destination = values.get("destination") ?? "";
   if (!IATA.test(origin) || !IATA.test(destination) || origin === destination) throw invalid();
+  if (!isKnownPlace(origin) || !isKnownPlace(destination)) throw invalid();
 
   // YYYY-MM strings compare in calendar order.
   const departMonth = values.get("depart") ?? "";
