@@ -32,6 +32,8 @@ flutter build windows --release
 flutter build apk --release
 ```
 
+APK потребує власного ключа підпису: файл `android/key.properties` із `storeFile`, `storePassword`, `keyAlias`, `keyPassword` (у git не потрапляє). Без нього збірка зупиниться. Для приватної проби з ключем налагодження задайте `$env:ORG_GRADLE_PROJECT_allowDebugSigning = 'true'`. Ключ бережіть: без нього встановлену програму не оновити.
+
 Перевірка живих цін на справжньому пристрої:
 
 ```powershell
@@ -51,7 +53,12 @@ flutter build windows --debug -t tool/live_probe.dart
 | `services/price-worker` | Cloudflare Worker для цін Aviasales |
 | `services/telegram-bot` | бот на Telegram Serverless |
 | `supabase` | схема хмари та її перевірки |
+| `third_party` | виправлена копія плагіна WebView2 (BSD-3-Clause) |
 
 Тести: `dart test` у кожному пакеті, `flutter test` у застосунку, `npm test` у сервісах.
 
 Правила розробки: [AGENTS.md](AGENTS.md). План: [PLAN_BF_v1.md](PLAN_BF_v1.md). Загрози: [THREAT_MODEL_BF_v1.md](THREAT_MODEL_BF_v1.md).
+
+## Права
+
+Код Air Monitor © 2026 matematik1, усі права захищено: його можна читати, але не поширювати чи використовувати без дозволу. Сторонні частини мають власні ліцензії: `third_party/webview_win_floating` (BSD-3-Clause), аеропорти з OurAirports (суспільне надбання) та Wikidata (CC0), назви країн з Unicode CLDR (Unicode License v3), решта бібліотек перелічена в застосунку в розділі «Ліцензії».
