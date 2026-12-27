@@ -44,7 +44,7 @@ begin
   -- Prices seen by a wrong clock stay on their device: an error would only
   -- make it send them again and again.
   if p_observed_at > now() + interval '10 minutes' then return; end if;
-  p_pinned_at := least(p_pinned_at, now());
+  if p_pinned_at > now() then p_pinned_at := now(); end if;
   if octet_length(p_data::text) > 4000 then
     raise exception 'too_large' using errcode = '22023';
   end if;
