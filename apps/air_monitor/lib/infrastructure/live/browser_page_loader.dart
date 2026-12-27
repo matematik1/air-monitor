@@ -59,8 +59,9 @@ final class BrowserPageLoader implements PageLoader {
   bool _finished = false;
   bool _failed = false;
 
-  /// How long to look for the data after the page has finished loading.
-  static const Duration _grace = Duration(seconds: 6);
+  /// How long to look for the data after the page has finished loading. A busy
+  /// phone reports the end well before the last, largest script is in place.
+  static const Duration _grace = Duration(seconds: 20);
   static const Duration _poll = Duration(milliseconds: 500);
 
   /// Marks the document that is about to be replaced, so its prices cannot
@@ -81,6 +82,7 @@ final class BrowserPageLoader implements PageLoader {
       data = JSON.stringify([all[2], all[3]]);
     } catch (e) {}
   }
+  if (!data && document.readyState != 'complete' && location.pathname == '${GoogleFlightsLink.path}') return '';
   return JSON.stringify({ url: location.href, data: data });
 })()''';
 
@@ -118,23 +120,41 @@ final class BrowserPageLoader implements PageLoader {
     _failed = false;
     try {
       await browser.loadRequest(page);
-      final clock = Stopwatch()..start();
-      Duration? finishedAt;
-      while (clock.elapsed < timeout) {
-        await Future<void>.delayed(_poll);
-        if (_failed) throw const SocketException('Page did not load');
-        if (_finished) finishedAt ??= clock.elapsed;
-        final seen = await _look(browser);
-        if (seen == null) continue;
-        if (seen.data != null || !BrowserRules.isResultPage(seen.url.toString())) return seen;
-        if (finishedAt != null && clock.elapsed - finishedAt > _grace) return seen;
-      }
-      throw TimeoutException('Page did not finish');
+      return await waitForData(
+        () => _look(browser),
+        isFinished: () => _finished,
+        isFailed: () => _failed,
+        timeout: timeout,
+      );
     } finally {
       // Nothing keeps running on the page between checks.
       await _quietly(browser.runJavaScript(_markOld));
       await _quietly(browser.loadRequest(Uri.parse('about:blank')));
     }
+  }
+
+  /// Looks at the page until it holds the data, turns out to be another page,
+  /// or has been complete for a while without any data.
+  static Future<LoadedPage> waitForData(
+    Future<LoadedPage?> Function() look, {
+    required bool Function() isFinished,
+    required bool Function() isFailed,
+    required Duration timeout,
+    Duration grace = _grace,
+    Duration poll = _poll,
+  }) async {
+    final clock = Stopwatch()..start();
+    Duration? finishedAt;
+    while (clock.elapsed < timeout) {
+      await Future<void>.delayed(poll);
+      if (isFailed()) throw const SocketException('Page did not load');
+      final seen = await look();
+      if (seen == null) continue;
+      if (seen.data != null || !BrowserRules.isResultPage(seen.url.toString())) return seen;
+      if (isFinished()) finishedAt ??= clock.elapsed;
+      if (finishedAt != null && clock.elapsed - finishedAt > grace) return seen;
+    }
+    throw TimeoutException('Page did not finish');
   }
 
   Future<LoadedPage?> _look(WebViewController browser) async {

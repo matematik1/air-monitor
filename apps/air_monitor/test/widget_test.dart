@@ -341,6 +341,26 @@ void main() {
     expect(BrowserPageLoader.decode('{"url":"about:blank","data":null}'), isNull);
   });
 
+  test('data that arrives after the page has finished is still taken', () async {
+    final page = Uri.parse('https://www.google.com/travel/flights?tfs=x');
+    Future<LoadedPage> wait(LoadedPage? Function(int look) answer) {
+      var looks = 0;
+      return BrowserPageLoader.waitForData(
+        () async => answer(++looks),
+        isFinished: () => true,
+        isFailed: () => false,
+        timeout: const Duration(seconds: 5),
+        grace: const Duration(milliseconds: 400),
+        poll: const Duration(milliseconds: 5),
+      );
+    }
+
+    expect((await wait((look) => look < 5 ? null : LoadedPage(page, look < 10 ? null : '[1]'))).data, '[1]');
+    expect((await wait((_) => LoadedPage(page, null))).data, isNull);
+    final consent = Uri.parse('https://consent.google.com/m');
+    expect((await wait((_) => LoadedPage(consent, null))).url, consent);
+  });
+
   test('sign-in receiver takes one code from the callback path only', () async {
     HttpOverrides.global = null; // the test binding fakes HTTP by default
     final receiver = await LoopbackReceiver.bind(port: 0);
