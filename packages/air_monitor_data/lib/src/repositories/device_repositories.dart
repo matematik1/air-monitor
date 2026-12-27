@@ -99,6 +99,9 @@ final class DeviceStateRepository {
   /// Since when the clock has been far ahead of the last pass.
   static const clockJump = 'clock_jump';
   static const cloudCursor = 'cloud_cursor';
+
+  /// The latest time seen in the cloud while it was ahead of this clock.
+  static const cloudTime = 'cloud_time';
   static const lastSyncSuccess = 'last_sync_success';
   static const checkHour = 'check_hour';
   static const minimizeToTray = 'minimize_to_tray';

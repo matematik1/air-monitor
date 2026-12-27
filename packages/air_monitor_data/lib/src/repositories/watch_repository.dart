@@ -131,14 +131,18 @@ final class WatchRepository {
           await _countActive(profileId) >= maxActiveWatches) {
         return false;
       }
+      final now = SyncQueueRepository.following(_clock(), await _lastEdit(watchId));
       final updated =
           await (_db.update(_db.watches)..where((w) => w.id.equals(watchId) & w.profileId.equals(profileId))).write(
-            WatchesCompanion(status: Value(status), updatedAt: Value(_clock().toUtc())),
+            WatchesCompanion(status: Value(status), updatedAt: Value(now)),
           );
       if (updated == 1) await _queue.changed(SyncEntity.watch, watchId, profileId);
       return updated == 1;
     });
   }
+
+  Future<DateTime?> _lastEdit(String watchId) async =>
+      (await (_db.select(_db.watches)..where((w) => w.id.equals(watchId))).getSingleOrNull())?.updatedAt;
 
   /// Records the outcome of a check. A failure updates [lastCheckedAt] and
   /// the error code but never [lastSuccessAt]. `updatedAt` stays: it orders
@@ -162,10 +166,11 @@ final class WatchRepository {
   }
 
   Future<bool> delete({required String profileId, required String watchId}) => _db.transaction(() async {
+    final lastEdit = await _lastEdit(watchId);
     final deleted = await (_db.delete(
       _db.watches,
     )..where((w) => w.id.equals(watchId) & w.profileId.equals(profileId))).go();
-    if (deleted == 1) await _queue.deleted(SyncEntity.watch, watchId, profileId);
+    if (deleted == 1) await _queue.deleted(SyncEntity.watch, watchId, profileId, after: lastEdit);
     return deleted == 1;
   });
 
@@ -179,7 +184,7 @@ final class WatchRepository {
         if (max != null && max.currency != watch.criteria.displayCurrency.currency) {
           throw ArgumentError('Max price must use the currency of the watch');
         }
-        final now = _clock().toUtc();
+        final now = SyncQueueRepository.following(_clock(), await _lastEdit(watchId));
         await (_db.update(
           _db.alertRules,
         )..where((r) => r.watchId.equals(watchId))).write(_ruleCompanion(watchId, rule, now));
@@ -195,6 +200,8 @@ final class WatchRepository {
   /// wrong. Paused ones are left alone: nobody could tell later that they
   /// were paused. A trip of today or tomorrow is not brought back, or two
   /// devices in different time zones would undo each other's change.
+  /// Nobody edited anything here and every device sees it by itself, so it
+  /// neither counts as an edit nor travels.
   Future<int> expireOutdated({required TravelDate today}) async {
     var count = 0;
     for (final w in await _db.select(_db.watches).get()) {
@@ -210,7 +217,9 @@ final class WatchRepository {
         _ => w.status,
       };
       if (status == w.status) continue;
-      if (await setStatus(profileId: w.profileId, watchId: w.id, status: status)) count++;
+      count += await (_db.update(
+        _db.watches,
+      )..where((o) => o.id.equals(w.id))).write(WatchesCompanion(status: Value(status)));
     }
     return count;
   }

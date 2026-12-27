@@ -490,6 +490,15 @@ describe("limits", () => {
     expect((await next("2001:db8:2:1::1")).status).toBe(200);
   });
 
+  it("lets one network of a site use only its own share", async () => {
+    expect((await next("2001:db8:1:1::1")).status).toBe(200);
+    await setUsage(60, 60);
+    for (let i = 0; i < 3; i++) expect((await next("2001:db8:1:1::1")).status).toBe(429);
+    const { results } = await db.prepare("SELECT hour_count FROM client_usage").all();
+    expect(results).toEqual([{ hour_count: 60 }, { hour_count: 60 }]);
+    expect((await next("2001:db8:1:2::1")).status).toBe(200);
+  });
+
   it("pauses every search when Aviasales asks to slow down", async () => {
     app.prices = () => new Response("", { status: 429, headers: { "Retry-After": "120" } });
     await expectError(await next(), 503, "upstream_rate_limited");

@@ -80,7 +80,8 @@ begin
   perform public.push_observation('20000000-0000-4000-8000-000000002099', '10000000-0000-4000-8000-000000001099', '{}', now() - interval '20 days', now());
   perform public.push_observation('20000000-0000-4000-8000-000000002099', '10000000-0000-4000-8000-000000001099', '{}', now() - interval '20 days', null);
   insert into results values ('an old price can be unpinned', (
-    select pinned_at is null from public.observations where id = '20000000-0000-4000-8000-000000002099'));
+    select pinned_at is null and released_at is not null from public.observations
+    where id = '20000000-0000-4000-8000-000000002099'));
 end $$;
 -- Back to one watch with one price for the checks below.
 do $$ begin

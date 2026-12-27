@@ -9,6 +9,7 @@ import 'package:test/test.dart';
 final class MemoryCloud implements CloudGateway {
   final Map<String, (SyncRecord, bool, int)> watches = {};
   final Set<String> refuse = {};
+  final Set<String> released = {};
   int _time = 0;
 
   @override
@@ -21,7 +22,12 @@ final class MemoryCloud implements CloudGateway {
   }
 
   @override
-  Future<void> pushDeletion(SyncEntity entity, String id, DateTime changedAt) async {}
+  Future<void> pushDeletion(SyncEntity entity, String id, DateTime changedAt) async {
+    if (entity == SyncEntity.observation) released.add(id);
+    final known = watches[id];
+    if (known == null || !changedAt.isAfter(known.$1.updatedAt)) return;
+    watches[id] = (SyncRecord(id: id, data: const {}, updatedAt: changedAt), true, ++_time);
+  }
 
   @override
   Future<List<CloudChange>> pull(SyncEntity entity, String? cursor) async => entity != SyncEntity.watch
@@ -161,6 +167,68 @@ void main() {
     now = right;
     await pc.sync(cloud);
     expect(cloud.watches[id]!.$1.updatedAt, right);
+  });
+
+  test('edits and deletions made with a slow clock still count', () async {
+    final first = await pc.add();
+    final second = await pc.add();
+    await pc.sync(cloud);
+    now = now.subtract(const Duration(hours: 5));
+    await phone.sync(cloud);
+    await phone.watches.setStatus(profileId: phone.profile.id, watchId: first.id, status: WatchStatus.paused);
+    await phone.watches.delete(profileId: phone.profile.id, watchId: second.id);
+    await phone.sync(cloud);
+    now = now.add(const Duration(hours: 6));
+    await pc.sync(cloud);
+    final left = await pc.watches.listForProfile(pc.profile.id);
+    expect([for (final w in left) (w.id, w.status)], [(first.id, WatchStatus.paused)]);
+  });
+
+  test('a deletion made with a clock ahead is sent as made now', () async {
+    final id = (await pc.add()).id;
+    await pc.sync(cloud);
+    final right = now.add(const Duration(minutes: 1));
+    now = now.add(const Duration(days: 30));
+    await pc.watches.delete(profileId: pc.profile.id, watchId: id);
+    now = right;
+    await pc.sync(cloud);
+    expect((cloud.watches[id]!.$1.updatedAt, cloud.watches[id]!.$2), (right, true));
+  });
+
+  test('expiry under a wrong clock does not undo a deletion elsewhere', () async {
+    final id = (await pc.add()).id;
+    await pc.sync(cloud);
+    await phone.sync(cloud);
+    await pc.watches.expireOutdated(today: TravelDate(2028, 1, 1));
+    now = now.add(const Duration(minutes: 1));
+    await phone.watches.delete(profileId: phone.profile.id, watchId: id);
+    await phone.sync(cloud);
+    now = now.add(const Duration(minutes: 1));
+    await pc.sync(cloud);
+    expect(await pc.watches.listForProfile(pc.profile.id), isEmpty);
+  });
+
+  test('releasing the pin of an expired price reaches the cloud', () async {
+    final watch = await pc.add();
+    final prices = ObservationRepository(pc.db, clock: () => now);
+    const id = '00000000-0000-4000-8000-0000000000aa';
+    await pc.db.customStatement(
+      'INSERT INTO price_observations (id, watch_id, profile_id, provider_id, data_kind, comparability_key, '
+      'outbound_date, total_minor, currency, passenger_count, completeness, nature, outbound_stops, departure_at, '
+      "carriers, seller_name, seller_url, observed_at, pinned_at) SELECT ?, id, profile_id, 'google', 'live', 'k', "
+      "outbound_date, 100, 'EUR', 1, 'complete', 'liveQuote', 0, ?, 'FR', 'x', 'https://x.example', ?, ? FROM watches WHERE id = ?",
+      [
+        id,
+        '2027-02-10T10:00:00.000Z',
+        now.subtract(const Duration(days: 20)).toIso8601String(),
+        now.toIso8601String(),
+        watch.id,
+      ],
+    );
+    expect(await prices.unpin(profileId: pc.profile.id, observationId: id), isTrue);
+    expect((await prices.applyRetention()).deleteIds, [id]);
+    await pc.sync(cloud);
+    expect(cloud.released, {id});
   });
 
   test('a tampered record cannot freeze the app', () async {

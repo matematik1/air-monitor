@@ -23,10 +23,24 @@ final class SyncQueueRepository {
   Future<void> changed(SyncEntity entity, String entityId, String profileId) =>
       _put(entity, entityId, profileId, SyncOperation.upsert);
 
-  Future<void> deleted(SyncEntity entity, String entityId, String profileId) =>
-      _put(entity, entityId, profileId, SyncOperation.delete);
+  /// [after] is the time of the last known edit, which this one follows.
+  Future<void> deleted(SyncEntity entity, String entityId, String profileId, {DateTime? after}) =>
+      _put(entity, entityId, profileId, SyncOperation.delete, after: after);
 
-  Future<void> _put(SyncEntity entity, String entityId, String profileId, SyncOperation operation) async {
+  /// The time of an edit that follows one made at [previous]. A slow clock
+  /// would date it earlier, and the cloud would ignore it as outdated.
+  static DateTime following(DateTime now, DateTime? previous) {
+    final next = previous?.toUtc().add(const Duration(milliseconds: 1));
+    return next != null && next.isAfter(now) ? next : now.toUtc();
+  }
+
+  Future<void> _put(
+    SyncEntity entity,
+    String entityId,
+    String profileId,
+    SyncOperation operation, {
+    DateTime? after,
+  }) async {
     final profile = await (_db.select(_db.profiles)..where((p) => p.id.equals(profileId))).getSingleOrNull();
     if (profile == null || profile.kind != ProfileKind.account) return;
     await _db
@@ -37,7 +51,7 @@ final class SyncQueueRepository {
             entityId: entityId,
             profileId: profileId,
             operation: operation,
-            changedAt: _clock().toUtc(),
+            changedAt: following(_clock(), after),
           ),
         );
   }

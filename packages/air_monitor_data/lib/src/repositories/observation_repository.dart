@@ -127,7 +127,8 @@ final class ObservationRepository {
                     o.watchId.equals(watchId) &
                     o.comparabilityKey.equals(key) &
                     (isUndated
-                        ? o.providerId.equals(offer.providerId)
+                        ? o.providerId.equals(offer.providerId) &
+                              o.observedAt.isSmallerOrEqualValue(offer.observedAt.add(clockTolerance))
                         : o.observedAt.equals(offer.observedAt) & o.totalMinor.equals(total)),
               )
               ..orderBy([(o) => OrderingTerm.desc(o.observedAt)])
@@ -251,14 +252,28 @@ final class ObservationRepository {
   /// profiles on this device. Only rows that can be affected are loaded.
   Future<RetentionPlan> applyRetention() async {
     final now = _clock().toUtc();
-    if (!await _isClockTrusted(now)) return retention.plan(const [], now: now);
-    final cutoff = now.subtract(retention.retention);
+    final trusted = await _trustedTime(now);
+    if (trusted == null) return retention.plan(const [], now: now);
+    final cutoff = trusted.subtract(retention.retention);
     return _db.transaction(() async {
       final candidates = await (_db.select(
         _db.priceObservations,
       )..where((o) => o.observedAt.isSmallerThanValue(cutoff) | o.pinnedAt.isNotNull())).get();
-      final plan = retention.plan(candidates.map(_retained), now: now);
+      final plan = retention.plan(candidates.map(_retained), now: trusted);
       if (plan.deleteIds.isNotEmpty) {
+        // The cloud keeps a pinned price until it hears of the release, also
+        // when nothing is left here to send.
+        final unsent = {
+          for (final q in await (_db.select(
+            _db.syncQueue,
+          )..where((q) => q.entity.equalsValue(SyncEntity.observation) & q.entityId.isIn(plan.deleteIds))).get())
+            q.entityId,
+        };
+        for (final o in candidates.where((o) => plan.deleteIds.contains(o.id))) {
+          if (o.pinnedAt != null || unsent.contains(o.id)) {
+            await _queue.deleted(SyncEntity.observation, o.id, o.profileId);
+          }
+        }
         await (_db.delete(_db.priceObservations)..where((o) => o.id.isIn(plan.deleteIds))).go();
       }
       if (plan.unpinIds.isNotEmpty) {
@@ -274,31 +289,34 @@ final class ObservationRepository {
     });
   }
 
-  /// Deleting history cannot be undone, so a clock that jumped ahead by more
-  /// than [_maxJump] since the last pass has to keep saying the same for
-  /// [_confirmAfter] first.
-  Future<bool> _isClockTrusted(DateTime now) async {
+  /// The time up to which history may expire, or null. Deleting cannot be
+  /// undone, so a clock that jumped ahead by more than [_maxJump] since the
+  /// last pass has to keep saying the same for [_confirmAfter] first.
+  Future<DateTime?> _trustedTime(DateTime now) async {
     final device = DeviceStateRepository(_db);
-    final last = await device.readTime(DeviceStateRepository.lastRetention);
-    if (last == null || (now.difference(last) <= _maxJump && !now.isBefore(last))) {
-      await device.writeTime(DeviceStateRepository.lastRetention, now);
+    Future<DateTime> trust(DateTime time, {DateTime? jump}) async {
+      await device.writeTime(DeviceStateRepository.lastRetention, time);
       await device.write(DeviceStateRepository.clockJump, null);
-      return true;
+      if (jump != null) await device.writeTime(DeviceStateRepository.clockJump, jump);
+      return time;
     }
+
+    final last = await device.readTime(DeviceStateRepository.lastRetention);
+    if (last == null || (now.difference(last) <= _maxJump && !now.isBefore(last))) return trust(now);
     if (now.isBefore(last)) {
       // Set back: nothing expires early, only the reference has to follow.
       await device.writeTime(DeviceStateRepository.lastRetention, now);
-      return false;
+      return null;
     }
     final since = await device.readTime(DeviceStateRepository.clockJump);
     if (since == null || now.isBefore(since)) {
       await device.writeTime(DeviceStateRepository.clockJump, now);
-      return false;
+      return null;
     }
-    if (now.difference(since) < _confirmAfter) return false;
-    await device.writeTime(DeviceStateRepository.lastRetention, now);
-    await device.write(DeviceStateRepository.clockJump, null);
-    return true;
+    if (now.difference(since) < _confirmAfter) return null;
+    // Rarely opened, or another jump: this confirms the earlier reading only.
+    if (now.difference(since) > _maxJump) return trust(since, jump: now);
+    return trust(now);
   }
 
   static const Duration _maxJump = Duration(days: 2);

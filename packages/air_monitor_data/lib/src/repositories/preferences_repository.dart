@@ -70,6 +70,9 @@ final class PreferencesRepository {
     for (final minute in [settings.quietFromMinute, settings.quietToMinute]) {
       if (minute != null && (minute < 0 || minute >= 24 * 60)) throw ArgumentError.value(minute, 'quiet hours');
     }
+    final previous = await (_db.select(
+      _db.notificationPrefs,
+    )..where((p) => p.profileId.equals(profileId))).getSingleOrNull();
     await _db
         .into(_db.notificationPrefs)
         .insertOnConflictUpdate(
@@ -80,7 +83,7 @@ final class PreferencesRepository {
             emailEnabled: Value(settings.email),
             quietFromMinute: Value(settings.quietFromMinute),
             quietToMinute: Value(settings.quietToMinute),
-            updatedAt: _clock().toUtc(),
+            updatedAt: SyncQueueRepository.following(_clock(), previous?.updatedAt),
           ),
         );
     await SyncQueueRepository(_db, clock: _clock).changed(SyncEntity.preferences, profileId, profileId);

@@ -180,7 +180,22 @@ final class SupabaseGateway implements CloudGateway {
 
   @override
   Future<void> pushDeletion(SyncEntity entity, String id, DateTime changedAt) async {
-    if (entity != SyncEntity.watch) return; // other rows go with their watch
+    if (entity == SyncEntity.preferences) return;
+    if (entity == SyncEntity.observation) {
+      // As a price of long ago: the server then only releases its pin.
+      return _call(
+        () => _client.rpc<void>(
+          'push_observation',
+          params: {
+            'p_id': id,
+            'p_watch_id': id,
+            'p_data': const <String, dynamic>{},
+            'p_observed_at': '2000-01-01T00:00:00Z',
+            'p_pinned_at': null,
+          },
+        ),
+      );
+    }
     await _call(
       () => _client.rpc<void>(
         'push_watch',

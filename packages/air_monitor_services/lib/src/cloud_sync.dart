@@ -28,6 +28,7 @@ final class CloudRejected implements Exception {
 /// The signed-in user's rows; the server enforces ownership (RLS).
 abstract interface class CloudGateway {
   Future<void> push(SyncEntity entity, SyncRecord record);
+  /// Of a price only its pin is released; the rest expires by itself.
   Future<void> pushDeletion(SyncEntity entity, String id, DateTime changedAt);
 
   /// Changes after [cursor], oldest first, at most one page.
@@ -70,7 +71,7 @@ final class CloudSync {
       for (final change in pending) {
         try {
           if (change.operation == SyncOperation.delete) {
-            await gateway.pushDeletion(change.entity, change.entityId, change.changedAt);
+            await gateway.pushDeletion(change.entity, change.entityId, await records.sendable(change.changedAt));
           } else {
             final record = switch (change.entity) {
               SyncEntity.watch => await records.watch(profileId, change.entityId),

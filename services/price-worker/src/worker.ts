@@ -18,6 +18,7 @@ import { ApiError, errorResponse, jsonResponse } from "./http";
 import {
   acquireLease,
   type CachedFares,
+  clientQuotaWait,
   consumeClientQuota,
   deleteExpired,
   pausedFor,
@@ -78,22 +79,18 @@ async function route(request: Request, env: Env, deps: Deps): Promise<Response> 
   if (cached !== null) return faresResponse(query, cached, true);
 
   const address = request.headers.get("CF-Connecting-IP") ?? "unknown";
-  // The site first: once it is spent, refusals write nothing at all.
-  if (isIpv6(address)) await countRequest(networkOf(address, 48), SITE_LIMIT_FACTOR, salt, env, deps);
-  await countRequest(networkOf(address), 1, salt, env, deps);
+  // One network must not use up the site by its refused requests, nor write
+  // anything once the site is spent.
+  const site = isIpv6(address) ? await clientHash(networkOf(address, 48), salt) : null;
+  if (site !== null) refuseFor(await clientQuotaWait(env.DB, site, deps.now(), SITE_LIMIT_FACTOR));
+  const network = await clientHash(networkOf(address), salt);
+  refuseFor(await consumeClientQuota(env.DB, network, deps.now()));
+  if (site !== null) refuseFor(await consumeClientQuota(env.DB, site, deps.now(), SITE_LIMIT_FACTOR));
 
   return await getFares(query, token, env, deps);
 }
 
-async function countRequest(
-  network: string,
-  factor: number,
-  salt: string,
-  env: Env,
-  deps: Deps,
-): Promise<void> {
-  const client = await clientHash(network, salt);
-  const retryAfter = await consumeClientQuota(env.DB, client, deps.now(), factor);
+function refuseFor(retryAfter: number | null): void {
   if (retryAfter !== null) throw new ApiError("rate_limited", retryAfter);
 }
 

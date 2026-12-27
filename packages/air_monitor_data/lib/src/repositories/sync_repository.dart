@@ -4,6 +4,7 @@ import 'package:drift/isolate.dart' show DriftRemoteException;
 import 'package:sqlite3/sqlite3.dart' show SqliteException;
 
 import '../database/app_database.dart';
+import 'device_repositories.dart';
 import 'observation_repository.dart';
 import 'watch_repository.dart';
 
@@ -41,7 +42,7 @@ final class SyncRepository {
     if (row == null || rule == null) return null;
     return SyncRecord(
       id: id,
-      updatedAt: _honest(row.updatedAt),
+      updatedAt: await sendable(row.updatedAt),
       data: {
         'watch': row.toJson()
           ..remove('profileId')
@@ -60,7 +61,7 @@ final class SyncRepository {
       id: id,
       parentId: row.watchId,
       updatedAt: row.observedAt.toUtc(),
-      pinnedAt: row.pinnedAt == null ? null : _honest(row.pinnedAt!),
+      pinnedAt: row.pinnedAt == null ? null : await sendable(row.pinnedAt!),
       data: row.toJson()
         ..remove('profileId')
         ..remove('pinnedAt'),
@@ -74,7 +75,7 @@ final class SyncRepository {
     if (row == null) return null;
     return SyncRecord(
       id: profileId,
-      updatedAt: _honest(row.updatedAt),
+      updatedAt: await sendable(row.updatedAt),
       data: row.toJson()
         ..remove('profileId')
         ..remove('updatedAt'),
@@ -85,12 +86,21 @@ final class SyncRepository {
   /// clock and must not hold off the others until then. The cloud refuses
   /// such times itself; one that looks so here means that this clock is slow,
   /// and skipping the record would lose it for good.
-  bool _isNewer(DateTime cloud, DateTime? local) =>
-      local == null || _honest(local).isBefore(local.toUtc()) || cloud.isAfter(local.toUtc());
+  Future<bool> _isNewer(DateTime cloud, DateTime? local) async {
+    final device = DeviceStateRepository(_db);
+    final known = await device.readTime(DeviceStateRepository.cloudTime);
+    if (cloud.isAfter(_clock()) && (known == null || cloud.isAfter(known))) {
+      await device.writeTime(DeviceStateRepository.cloudTime, cloud);
+    }
+    return local == null || (await sendable(local)).isBefore(local.toUtc()) || cloud.isAfter(local.toUtc());
+  }
 
-  /// [time], or now when it is a time the cloud would refuse.
-  DateTime _honest(DateTime time) {
-    final now = _clock().toUtc();
+  /// [time], or now when it is a time the cloud would refuse. What the cloud
+  /// has accepted before proves how late it is at least.
+  Future<DateTime> sendable(DateTime time) async {
+    var now = _clock().toUtc();
+    final known = await DeviceStateRepository(_db).readTime(DeviceStateRepository.cloudTime);
+    if (known != null && known.isAfter(now)) now = known.toUtc();
     return time.toUtc().isAfter(now.add(_clockSlack)) ? now : time.toUtc();
   }
 
@@ -106,7 +116,7 @@ final class SyncRepository {
     () => _db.transaction(() async {
       final local = await (_db.select(_db.watches)..where((w) => w.id.equals(record.id))).getSingleOrNull();
       if (local != null && local.profileId != profileId) return false;
-      if (!_isNewer(record.updatedAt, local?.updatedAt)) return false;
+      if (!await _isNewer(record.updatedAt, local?.updatedAt)) return false;
       final watch = WatchRow.fromJson({
         ...record.data['watch'] as Map<String, dynamic>,
         'id': record.id,
@@ -166,7 +176,7 @@ final class SyncRepository {
     final local = await (_db.select(
       _db.notificationPrefs,
     )..where((p) => p.profileId.equals(profileId))).getSingleOrNull();
-    if (!_isNewer(record.updatedAt, local?.updatedAt)) return false;
+    if (!await _isNewer(record.updatedAt, local?.updatedAt)) return false;
     await _db
         .into(_db.notificationPrefs)
         .insertOnConflictUpdate(

@@ -42,13 +42,26 @@ export async function consumeClientQuota(
     .bind(client, day, hour, daily, hourly)
     .first<{ day_count: number }>();
   if (accepted !== null) return null;
+  return (await clientQuotaWait(db, client, now, factor)) ?? secondsUntilNext(HOUR_MS, now);
+}
 
+/** Seconds until a client whose quota is spent may ask again; changes nothing. */
+export async function clientQuotaWait(
+  db: D1Database,
+  client: string,
+  now: number,
+  factor = 1,
+): Promise<number | null> {
   const usage = await db
-    .prepare("SELECT day_count FROM client_usage WHERE client_hash = ?1 AND day = ?2")
-    .bind(client, day)
-    .first<{ day_count: number }>();
-  const dayIsSpent = usage !== null && usage.day_count >= daily;
-  return secondsUntilNext(dayIsSpent ? DAY_MS : HOUR_MS, now);
+    .prepare("SELECT hour, hour_count, day_count FROM client_usage WHERE client_hash = ?1 AND day = ?2")
+    .bind(client, utcDay(now))
+    .first<{ hour: number; hour_count: number; day_count: number }>();
+  if (usage === null) return null;
+  if (usage.day_count >= CLIENT_DAILY_LIMIT * factor) return secondsUntilNext(DAY_MS, now);
+  const isSpent =
+    usage.hour === Math.floor((now % DAY_MS) / HOUR_MS) &&
+    usage.hour_count >= CLIENT_HOURLY_LIMIT * factor;
+  return isSpent ? secondsUntilNext(HOUR_MS, now) : null;
 }
 
 /**
