@@ -1,8 +1,10 @@
+import 'package:air_monitor_core/air_monitor_core.dart';
 import 'package:drift/drift.dart';
 import 'package:drift/isolate.dart' show DriftRemoteException;
 import 'package:sqlite3/sqlite3.dart' show SqliteException;
 
 import '../database/app_database.dart';
+import 'observation_repository.dart';
 import 'watch_repository.dart';
 
 /// Cloud form of one record. [data] holds only fields the other devices
@@ -22,9 +24,10 @@ final class SyncRecord {
 /// Reads and writes records for the cloud mirror. Writes from the cloud are
 /// not queued again.
 final class SyncRepository {
-  SyncRepository(this._db);
+  SyncRepository(this._db, {DateTime Function()? clock}) : _clock = clock ?? DateTime.now;
 
   final AppDatabase _db;
+  final DateTime Function() _clock;
   static const _utc = _UtcSerializer();
 
   /// Each device checks prices itself, so these never travel.
@@ -78,13 +81,28 @@ final class SyncRepository {
     );
   }
 
+  /// Last writer wins, but a time from the future comes from a wrong clock:
+  /// such a local change must not hold off the others until then, and such a
+  /// cloud record is not taken at all.
+  bool _isNewer(DateTime cloud, DateTime? local) {
+    final latest = _clock().toUtc().add(_clockSlack);
+    if (cloud.isAfter(latest)) return false;
+    return local == null || local.toUtc().isAfter(latest) || cloud.isAfter(local.toUtc());
+  }
+
+  /// The server accepts as much.
+  static const _clockSlack = Duration(minutes: 10);
+
+  static const _validator = CriteriaValidator();
+  static const _maxCooldown = Duration(days: 30);
+
   /// Applies a watch from the cloud if it is newer (last writer wins).
   /// Returns false when it was ignored or malformed.
   Future<bool> applyWatch(String profileId, SyncRecord record) => _guard(
     () => _db.transaction(() async {
       final local = await (_db.select(_db.watches)..where((w) => w.id.equals(record.id))).getSingleOrNull();
       if (local != null && local.profileId != profileId) return false;
-      if (local != null && !record.updatedAt.isAfter(local.updatedAt.toUtc())) return false;
+      if (!_isNewer(record.updatedAt, local?.updatedAt)) return false;
       final watch = WatchRow.fromJson({
         ...record.data['watch'] as Map<String, dynamic>,
         'id': record.id,
@@ -102,7 +120,9 @@ final class SyncRepository {
         serializer: _utc,
       );
       // A record this version cannot show must not hide all the others.
-      WatchRepository.mapWatch(watch, rule);
+      final checked = WatchRepository.mapWatch(watch, rule);
+      // Huge windows would expand into millions of dates.
+      if (!_validator.isBounded(checked.criteria) || checked.rule.dropCooldown > _maxCooldown) return false;
       await _db.into(_db.watches).insertOnConflictUpdate(watch);
       await _db.into(_db.alertRules).insertOnConflictUpdate(rule);
       return true;
@@ -118,14 +138,21 @@ final class SyncRepository {
       final watch = await (_db.select(
         _db.watches,
       )..where((w) => w.id.equals(record.parentId ?? '') & w.profileId.equals(profileId))).getSingleOrNull();
-      if (watch == null) return false;
+      if (watch == null || record.updatedAt.isAfter(_clock().toUtc().add(_clockSlack))) return false;
+      final known = await (_db.select(
+        _db.priceObservations,
+      )..where((o) => o.id.equals(record.id))).getSingleOrNull();
+      if (known != null && known.profileId != profileId) return false;
       final row = ObservationRow.fromJson({
         ...record.data,
         'id': record.id,
         'watchId': watch.id,
         'profileId': profileId,
         'pinnedAt': record.pinnedAt?.millisecondsSinceEpoch,
+        'observedAt': record.updatedAt.millisecondsSinceEpoch,
       }, serializer: _utc);
+      if (row.totalMinor <= 0) return false;
+      ObservationRepository.mapRow(row); // throws when it cannot be shown
       await _db.into(_db.priceObservations).insertOnConflictUpdate(row);
       return true;
     }),
@@ -135,7 +162,7 @@ final class SyncRepository {
     final local = await (_db.select(
       _db.notificationPrefs,
     )..where((p) => p.profileId.equals(profileId))).getSingleOrNull();
-    if (local != null && !record.updatedAt.isAfter(local.updatedAt.toUtc())) return false;
+    if (!_isNewer(record.updatedAt, local?.updatedAt)) return false;
     await _db
         .into(_db.notificationPrefs)
         .insertOnConflictUpdate(

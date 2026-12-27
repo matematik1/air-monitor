@@ -94,6 +94,10 @@ final class DeviceStateRepository {
   static const activeProfile = 'active_profile';
   static const lastMonitorRun = 'last_monitor_run';
   static const lastMonitorSuccess = 'last_monitor_success';
+  static const lastRetention = 'last_retention';
+
+  /// Since when the clock has been far ahead of the last pass.
+  static const clockJump = 'clock_jump';
   static const cloudCursor = 'cloud_cursor';
   static const lastSyncSuccess = 'last_sync_success';
   static const checkHour = 'check_hour';

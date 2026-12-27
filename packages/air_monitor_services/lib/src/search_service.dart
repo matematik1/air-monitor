@@ -70,6 +70,11 @@ final class SearchService {
         switch (outcome) {
           case SearchSuccess(:final batch):
             fares.addAll(batch.offers.map((o) => FoundFare(query, o)));
+            // Everything refused, e.g. because the device clock is slow, is
+            // not the same as "nothing found".
+            if (batch.offers.isEmpty && batch.rejectedOfferCount > 0) {
+              errors[batch.providerId] = const ProviderError(ProviderErrorCode.responseRejected);
+            }
           case SearchFailure(:final providerId, :final error):
             errors[providerId] = error;
         }

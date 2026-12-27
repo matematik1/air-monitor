@@ -190,26 +190,47 @@ final class WatchRepository {
         return true;
       });
 
-  /// Marks watches whose last possible departure has passed as expired.
+  /// Marks watches whose last possible departure has passed as expired, and
+  /// brings back those that expired only because the clock was wrong.
   Future<int> expireOutdated({required TravelDate today}) async {
-    final candidates = await (_db.select(
-      _db.watches,
-    )..where((w) => w.status.equalsValue(WatchStatus.expired).not())).get();
     var count = 0;
-    for (final w in candidates) {
-      final last = TravelDate.parse(w.outboundDate).addDays(w.outboundFlexDays);
-      if (!last.isBefore(today)) continue;
-      if (await setStatus(profileId: w.profileId, watchId: w.id, status: WatchStatus.expired)) count++;
+    for (final w in await _db.select(_db.watches).get()) {
+      final bool isOver;
+      try {
+        isOver = TravelDate.parse(w.outboundDate).addDays(w.outboundFlexDays).isBefore(today);
+      } on Object {
+        continue; // one unreadable watch must not stop the others
+      }
+      final isExpired = w.status == WatchStatus.expired;
+      if (isOver == isExpired) continue;
+      final status = isOver ? WatchStatus.expired : WatchStatus.active;
+      if (await setStatus(profileId: w.profileId, watchId: w.id, status: status)) count++;
     }
     return count;
   }
 
-  /// Active watches of every profile on this device, for the monitor.
-  Future<List<StoredWatch>> listActive() async {
-    final rows = await (_db.select(_db.watches).join([
-      innerJoin(_db.alertRules, _db.alertRules.watchId.equalsExp(_db.watches.id)),
-    ])..where(_db.watches.status.equalsValue(WatchStatus.active))).get();
-    return [for (final r in rows) mapWatch(r.readTable(_db.watches), r.readTable(_db.alertRules))];
+  /// Active watches for the monitor; only those of [profileIds] when given.
+  /// Synced and moved watches may exceed [maxActiveWatches], but not by much.
+  Future<List<StoredWatch>> listActive({Set<String>? profileIds}) async {
+    final query =
+        _db.select(_db.watches).join([innerJoin(_db.alertRules, _db.alertRules.watchId.equalsExp(_db.watches.id))])
+          ..where(_db.watches.status.equalsValue(WatchStatus.active))
+          ..orderBy([OrderingTerm.asc(_db.watches.createdAt)]);
+    if (profileIds != null) query.where(_db.watches.profileId.isIn(profileIds));
+    final perProfile = <String, int>{};
+    final result = <StoredWatch>[];
+    for (final r in await query.get()) {
+      final row = r.readTable(_db.watches);
+      final StoredWatch watch;
+      try {
+        watch = mapWatch(row, r.readTable(_db.alertRules));
+      } on Object {
+        continue; // one unreadable watch must not stop the others
+      }
+      final count = perProfile[row.profileId] = (perProfile[row.profileId] ?? 0) + 1;
+      if (count <= maxActiveWatches * 4) result.add(watch);
+    }
+    return result;
   }
 
   Stream<List<StoredWatch>> watchForProfile(String profileId) {

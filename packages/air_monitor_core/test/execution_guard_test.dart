@@ -76,6 +76,17 @@ void main() {
     expect(g.health.status, ProviderHealthStatus.healthy);
   });
 
+  test('a clock set back does not turn pacing into days of waiting', () async {
+    final g = guard(
+      Scripted((n, q) async => ok(q)),
+      limits: const ExecutionLimits(minInterval: Duration(seconds: 1)),
+    );
+    await g.search(query);
+    now = now.subtract(const Duration(days: 3));
+    await g.search(query);
+    expect(waits.every((w) => w <= const Duration(seconds: 1)), isTrue);
+  });
+
   test('does not retry a permanent failure', () async {
     final inner = Scripted((n, q) async => fail(ProviderErrorCode.responseRejected));
     await guard(inner).search(query);

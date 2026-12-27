@@ -102,7 +102,12 @@ final class DeliveryRepository {
 
   /// Alerts to send now through [channels]; those of other channels wait
   /// until a process that has them runs. Outdated ones are given up.
-  Future<List<StoredDelivery>> due({required Set<NotificationChannel> channels, int limit = 20}) async {
+  /// [profileIds] limits them to people who may see them on this device now.
+  Future<List<StoredDelivery>> due({
+    required Set<NotificationChannel> channels,
+    Set<String>? profileIds,
+    int limit = 20,
+  }) async {
     final now = _clock().toUtc();
     final waiting = [DeliveryStatus.pending, DeliveryStatus.failed];
     await (_db.update(_db.notificationDeliveries)..where(
@@ -121,6 +126,7 @@ final class DeliveryRepository {
                 (d) =>
                     d.status.isInValues(waiting) &
                     d.channel.isInValues(channels) &
+                    (profileIds == null ? const Constant(true) : d.profileId.isIn(profileIds)) &
                     (d.nextAttemptAt.isNull() | d.nextAttemptAt.isSmallerOrEqualValue(now)),
               )
               ..orderBy([(d) => OrderingTerm.asc(d.createdAt)])
@@ -158,7 +164,7 @@ final class DeliveryRepository {
 
   /// Alerts of this watch, counted once per alert however many channels.
   Future<AlertHistory> history(String watchId) async {
-    final since = _clock().toUtc().subtract(const Duration(hours: 24));
+    final now = _clock();
     final rows =
         await (_db.select(_db.notificationDeliveries)
               ..where((d) => d.watchId.equals(watchId))
@@ -169,7 +175,7 @@ final class DeliveryRepository {
     final recent = <String>{};
     for (final row in rows) {
       if (row.kind == AlertKind.priceDrop) lastDrop ??= row.createdAt.toUtc();
-      if (row.createdAt.toUtc().isAfter(since)) recent.add(row.idempotencyKey);
+      if (isWithin(row.createdAt, now, const Duration(hours: 24))) recent.add(row.idempotencyKey);
     }
     return AlertHistory(lastDropAlertAt: lastDrop, alertsInLast24h: recent.length);
   }

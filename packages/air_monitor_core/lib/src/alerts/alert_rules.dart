@@ -55,6 +55,7 @@ final class ObservedFare {
     required this.observedAt,
     required this.dataKind,
     this.nature = PriceNature.liveQuote,
+    this.ageUncertainty = Duration.zero,
   }) {
     if (!total.isPositive) throw ArgumentError.value(total, 'total');
   }
@@ -65,6 +66,9 @@ final class ObservedFare {
   final DateTime observedAt;
   final ProviderDataKind dataKind;
   final PriceNature nature;
+
+  /// The price may be this much older than [observedAt] says.
+  final Duration ageUncertainty;
 }
 
 /// Persisted per (watch, comparability key): was the last observation at or
@@ -196,7 +200,10 @@ final class AlertEvaluator {
       return AlertEvaluation(suppressed: suppressed);
     }
     final status =
-        (freshness ?? FreshnessPolicy.forAlert(fare.nature)).classify(observedAt: fare.observedAt, now: now);
+        (freshness ?? FreshnessPolicy.forAlert(fare.nature)).classify(
+      observedAt: fare.observedAt.subtract(fare.ageUncertainty),
+      now: now,
+    );
     if (status != FreshnessStatus.current && status != FreshnessStatus.recent) {
       suppressAll(SuppressionReason.notFresh);
       return AlertEvaluation(suppressed: suppressed);
@@ -277,7 +284,7 @@ final class AlertEvaluator {
       suppressed.add((AlertKind.priceDrop, SuppressionReason.dropBelowThreshold));
     } else {
       final last = history.lastDropAlertAt;
-      if (last != null && now.toUtc().difference(last.toUtc()) < rule.dropCooldown) {
+      if (last != null && isWithin(last, now, rule.dropCooldown)) {
         suppressed.add((AlertKind.priceDrop, SuppressionReason.cooldown));
       } else {
         candidates.add(AlertDecision(

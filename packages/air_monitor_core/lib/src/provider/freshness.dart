@@ -17,6 +17,17 @@ enum FreshnessStatus {
 }
 
 /// Working thresholds; tune together with the monitoring schedule.
+/// How far a time may lie ahead of the device clock and still count as "now".
+const Duration clockTolerance = Duration(minutes: 5);
+
+/// Whether [past] is less than [limit] ago. A time from the future is never
+/// "a moment ago": the device clock was wrong then or is wrong now, and
+/// nothing may stay blocked until that moment comes.
+bool isWithin(DateTime past, DateTime now, Duration limit) {
+  final age = now.toUtc().difference(past.toUtc());
+  return age < limit && age >= -clockTolerance;
+}
+
 final class FreshnessPolicy {
   const FreshnessPolicy({
     this.currentFor = const Duration(minutes: 30),

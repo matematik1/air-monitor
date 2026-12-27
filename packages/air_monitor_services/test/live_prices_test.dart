@@ -237,6 +237,19 @@ void main() {
       expect(await source.check(query()), isA<LiveFound>());
     });
 
+    test('a clock set back neither blocks the next page nor keeps an old answer', () async {
+      final loader = FakeLoader(ok);
+      final source = live(loader);
+      await source.check(query());
+      clock = now.subtract(const Duration(days: 3));
+      await source.check(query());
+      expect(loader.opened, hasLength(2));
+      expect(waits, [const Duration(seconds: 4)]);
+      await pause.write(clock.add(const Duration(days: 90)));
+      await source.check(query(currency: DisplayCurrency.usd));
+      expect(await pause.read(), clock.add(const Duration(hours: 24)));
+    });
+
     test('names each problem', () async {
       Future<LiveProblem> of(FutureOr<LoadedPage> Function(Uri) f) async =>
           ((await live(FakeLoader(f)).check(query())) as LiveFailed).problem;

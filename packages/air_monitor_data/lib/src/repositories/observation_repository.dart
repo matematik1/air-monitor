@@ -3,6 +3,7 @@ import 'package:drift/drift.dart';
 
 import '../database/app_database.dart';
 import '../database/enums.dart';
+import 'device_repositories.dart';
 import 'ids.dart';
 import 'sync_queue_repository.dart';
 
@@ -69,6 +70,9 @@ final class ObservationRepository {
   final DateTime Function() _clock;
   late final SyncQueueRepository _queue = SyncQueueRepository(_db, clock: _clock);
 
+  /// Runs [action] so that either everything it stores stays or nothing.
+  Future<T> atomically<T>(Future<T> Function() action) => _db.transaction(action);
+
   /// Emits the watch's history again whenever it changes.
   Stream<List<StoredObservation>> watchHistory({required String profileId, required String watchId}) =>
       (_db.select(_db.priceObservations)
@@ -76,13 +80,13 @@ final class ObservationRepository {
             ..orderBy([(o) => OrderingTerm.desc(o.observedAt)])
             ..limit(500))
           .watch()
-          .map((rows) => rows.map(_map).toList());
+          .map((rows) => _readable(rows));
 
   Future<StoredObservation?> find({required String profileId, required String observationId}) async {
     final row = await (_db.select(
       _db.priceObservations,
     )..where((o) => o.id.equals(observationId) & o.profileId.equals(profileId))).getSingleOrNull();
-    return row == null ? null : _map(row);
+    return row == null ? null : mapRow(row);
   }
 
   /// Stores one offer for a watch of [profileId]. Returns `null` if the
@@ -107,14 +111,20 @@ final class ObservationRepository {
     final inbound = itinerary.inbound;
 
     // A cached source returns the same finding on every check until someone
-    // searches again; keep one row per finding.
+    // searches again; keep one row per finding. When its age is unknown, its
+    // time is only the time of asking and says nothing.
+    final uncertainty = offer.ageUncertainty;
+    final isUndated = uncertainty != null && uncertainty >= const Duration(days: 1);
+    final since = offer.observedAt.subtract(uncertainty ?? Duration.zero);
     final duplicate =
         await (_db.select(_db.priceObservations)
               ..where(
                 (o) =>
                     o.watchId.equals(watchId) &
                     o.comparabilityKey.equals(key) &
-                    o.observedAt.equals(offer.observedAt) &
+                    (isUndated
+                        ? o.ageUncertaintyMinutes.equals(uncertainty.inMinutes) & o.observedAt.isBiggerThanValue(since)
+                        : o.observedAt.equals(offer.observedAt)) &
                     o.totalMinor.equals(offer.price.total.minorUnits),
               )
               ..limit(1))
@@ -188,7 +198,7 @@ final class ObservationRepository {
               ..orderBy([(o) => OrderingTerm.desc(o.observedAt)])
               ..limit(limit.clamp(1, 500)))
             .get();
-    return rows.map(_map).toList();
+    return _readable(rows);
   }
 
   Future<PinOutcome> pin({required String profileId, required String observationId}) {
@@ -227,8 +237,9 @@ final class ObservationRepository {
 
   /// Deletes expired, unpinned history and releases over-limit pins for all
   /// profiles on this device. Only rows that can be affected are loaded.
-  Future<RetentionPlan> applyRetention() {
+  Future<RetentionPlan> applyRetention() async {
     final now = _clock().toUtc();
+    if (!await _isClockTrusted(now)) return retention.plan(const [], now: now);
     final cutoff = now.subtract(retention.retention);
     return _db.transaction(() async {
       final candidates = await (_db.select(
@@ -247,10 +258,54 @@ final class ObservationRepository {
     });
   }
 
+  /// Deleting history cannot be undone, so a clock that jumped ahead by more
+  /// than [_maxJump] since the last pass has to keep saying the same for
+  /// [_confirmAfter] first.
+  Future<bool> _isClockTrusted(DateTime now) async {
+    final device = DeviceStateRepository(_db);
+    final last = await device.readTime(DeviceStateRepository.lastRetention);
+    if (last == null || (now.difference(last) <= _maxJump && !now.isBefore(last))) {
+      await device.writeTime(DeviceStateRepository.lastRetention, now);
+      await device.write(DeviceStateRepository.clockJump, null);
+      return true;
+    }
+    if (now.isBefore(last)) {
+      // Set back: nothing expires early, only the reference has to follow.
+      await device.writeTime(DeviceStateRepository.lastRetention, now);
+      return false;
+    }
+    final since = await device.readTime(DeviceStateRepository.clockJump);
+    if (since == null || now.isBefore(since) || now.difference(since) > _maxJump) {
+      await device.writeTime(DeviceStateRepository.clockJump, now);
+      return false;
+    }
+    if (now.difference(since) < _confirmAfter) return false;
+    await device.writeTime(DeviceStateRepository.lastRetention, now);
+    await device.write(DeviceStateRepository.clockJump, null);
+    return true;
+  }
+
+  static const Duration _maxJump = Duration(days: 2);
+  static const Duration _confirmAfter = Duration(hours: 12);
+
+  /// One unreadable row must not hide the others.
+  static List<StoredObservation> _readable(List<ObservationRow> rows) {
+    final result = <StoredObservation>[];
+    for (final row in rows) {
+      try {
+        result.add(mapRow(row));
+      } on Object {
+        continue;
+      }
+    }
+    return result;
+  }
+
   static RetainedObservation _retained(ObservationRow row) =>
       RetainedObservation(id: row.id, profileId: row.profileId, observedAt: row.observedAt, pinnedAt: row.pinnedAt);
 
-  static StoredObservation _map(ObservationRow row) {
+  /// Throws when the row holds values this version cannot represent.
+  static StoredObservation mapRow(ObservationRow row) {
     final inbound = row.inboundDate;
     return StoredObservation(
       id: row.id,

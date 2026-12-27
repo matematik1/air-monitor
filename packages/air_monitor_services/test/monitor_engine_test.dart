@@ -13,6 +13,7 @@ final class ScriptedSource implements FlightSearchProvider {
 
   final DateTime Function() clock;
   Map<String, String> prices = {};
+  Duration? uncertainty;
   ProviderErrorCode? failure;
   final List<String> asked = [];
 
@@ -72,6 +73,7 @@ final class ScriptedSource implements FlightSearchProvider {
         allowedHosts: descriptor.sellerHosts,
       ),
       observedAt: clock().subtract(const Duration(hours: 2)),
+      ageUncertainty: uncertainty,
     );
   }
 }
@@ -210,6 +212,64 @@ void main() {
     expect(await engine.runDue(), hasLength(1));
     now = now.add(const Duration(hours: 5));
     expect(await engine.runDue(), isEmpty);
+  });
+
+  test('a clock that jumps ahead and back costs neither the watch nor its history', () async {
+    final id = (await newWatch()).id;
+    source.prices = {'2027-02-10': '100.00'};
+    await engine.runDue();
+    final right = now;
+    now = DateTime.utc(2027, 9, 1);
+    await engine.runDue();
+    now = right.add(const Duration(minutes: 30));
+    expect(await engine.runDue(force: true), hasLength(1));
+    final watch = (await engine.watches.find(profileId: profile.id, watchId: id))!;
+    expect(watch.status, WatchStatus.active);
+    expect(await engine.observations.history(profileId: profile.id, watchId: id), isNotEmpty);
+  });
+
+  test('a time left in the future does not block checks', () async {
+    final id = (await newWatch()).id;
+    source.prices = {'2027-02-10': '100.00'};
+    await engine.watches.recordCheck(
+      profileId: profile.id,
+      watchId: id,
+      checkedAt: now.add(const Duration(days: 90)),
+    );
+    expect(await engine.runDue(), hasLength(1));
+  });
+
+  test('old history still goes once a new date has proved to be right', () async {
+    final id = (await newWatch()).id;
+    source.prices = {'2027-02-10': '100.00'};
+    await engine.runDue();
+    source.prices = {};
+    now = now.add(const Duration(days: 20));
+    await engine.runDue();
+    expect(await engine.observations.history(profileId: profile.id, watchId: id), hasLength(1));
+    now = now.add(const Duration(hours: 13));
+    await engine.runDue();
+    expect(await engine.observations.history(profileId: profile.id, watchId: id), isEmpty);
+  });
+
+  test('a price of unknown age causes no alert and is stored once', () async {
+    final id = (await newWatch(max: '100.00')).id;
+    source
+      ..prices = {'2027-02-10': '50.00'}
+      ..uncertainty = const Duration(days: 7);
+    expect((await engine.runDue()).single.alert, isNull);
+    expect((await nextDay()).alert, isNull);
+    expect(await engine.observations.history(profileId: profile.id, watchId: id), hasLength(1));
+  });
+
+  test('only people using the device now are checked and notified', () async {
+    await newWatch(max: '100.00');
+    source.prices = {'2027-02-10': '50.00'};
+    expect(await engine.runDue(profileIds: {'someone-else'}), isEmpty);
+    expect((await engine.runDue(profileIds: {profile.id})).single.alert, AlertKind.urgent);
+    final channels = NotificationChannel.values.toSet();
+    expect(await engine.deliveries.due(channels: channels, profileIds: {'someone-else'}), isEmpty);
+    expect(await engine.deliveries.due(channels: channels, profileIds: {profile.id}), isNotEmpty);
   });
 
   test('urgent alert fires on crossing the max price, not every day', () async {

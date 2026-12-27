@@ -102,6 +102,7 @@ final class GuardedProvider implements FlightSearchProvider {
   int _running = 0;
   final List<Completer<void>> _waiting = [];
   DateTime? _nextSlot;
+  DateTime? _pacedAt;
 
   DateTime? _lastSuccessAt;
   DateTime? _lastFailureAt;
@@ -220,6 +221,10 @@ final class GuardedProvider implements FlightSearchProvider {
 
   Future<void> _pace() async {
     final now = _clock().toUtc();
+    final before = _pacedAt;
+    // The clock was set back: the old slot would mean waiting for hours.
+    if (before != null && now.isBefore(before)) _nextSlot = null;
+    _pacedAt = now;
     final slot = _nextSlot;
     final start = slot == null || slot.isBefore(now) ? now : slot;
     _nextSlot = start.add(limits.minInterval);

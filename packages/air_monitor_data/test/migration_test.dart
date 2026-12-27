@@ -73,7 +73,7 @@ void main() {
       flight: FlightChoice(['FR2204']),
     );
     final id = (created as WatchCreated).watch.id;
-    final sync = SyncRepository(db);
+    final sync = SyncRepository(db, clock: () => DateTime.utc(2027));
     final record = (await sync.watch(profile.id, id))!;
     await sync.deleteWatch(profile.id, id);
     expect(await sync.applyWatch(profile.id, record), isTrue);

@@ -114,6 +114,17 @@ final class CriteriaValidator {
     return issues;
   }
 
+  /// Whether the size of [criteria] is within the limits, whatever the dates
+  /// are. For records written elsewhere, which may have been tampered with.
+  bool isBounded(SearchCriteria criteria) {
+    final issues = <CriteriaIssue>[];
+    _checkPassengers(criteria, issues);
+    _checkWindow(criteria.outbound, issues);
+    final inbound = criteria.inbound;
+    if (inbound != null) _checkWindow(inbound, issues);
+    return issues.isEmpty && (inbound != null) == (criteria.tripType == TripType.roundTrip);
+  }
+
   void _checkWindow(DateWindow window, List<CriteriaIssue> issues) {
     if (window.flexDays < 0) {
       if (!issues.contains(CriteriaIssue.negativeFlexDays)) {

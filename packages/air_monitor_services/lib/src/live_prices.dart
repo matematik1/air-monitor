@@ -145,7 +145,7 @@ final class GoogleFlightsLive implements LivePrices {
     // The currency is not part of comparability, but the page answers in it.
     final key = '${query.comparabilitySignature}|${query.criteria.displayCurrency.name}';
     final known = _recent[key];
-    if (known != null && _clock().difference(known.observedAt) < cacheFor) return Future.value(known);
+    if (known != null && isWithin(known.observedAt, _clock(), cacheFor)) return Future.value(known);
     return _running[key] ??= _enqueue(query, key).whenComplete(() {
       // A block, not an arrow: returning the removed future would make it
       // wait for itself.
@@ -173,13 +173,19 @@ final class GoogleFlightsLive implements LivePrices {
     try {
       if (!(await isEnabled?.call() ?? true)) return const LiveFailed(LiveProblem.off);
       final until = await _pause.read();
-      if (until != null && _clock().isBefore(until)) return const LiveFailed(LiveProblem.paused);
+      if (until != null && _clock().isBefore(until)) {
+        // Written while the clock was ahead: never longer than a full pause.
+        final latest = _clock().add(pauseAfterBlock);
+        if (until.isAfter(latest)) await _pause.write(latest);
+        return const LiveFailed(LiveProblem.paused);
+      }
       final day = _clock().toUtc().toIso8601String().substring(0, 10);
       if (await _quota.used(providerId, day) >= dailyPages) return const LiveFailed(LiveProblem.dailyLimit);
       final last = _lastPage;
       if (last != null) {
         final wait = minGap - _clock().difference(last);
-        if (wait > Duration.zero) await _delay(wait);
+        // A clock set back must not turn a short pause into days.
+        if (wait > Duration.zero) await _delay(wait > minGap ? minGap : wait);
       }
       _lastPage = _clock();
       final uri = GoogleFlightsLink.build(query.criteria, query.dates, language: language());
@@ -194,7 +200,7 @@ final class GoogleFlightsLive implements LivePrices {
       if (parsed == null) return const LiveFailed(LiveProblem.unreadable);
       if (parsed.fares.isEmpty && parsed.unpriced > 0) return const LiveFailed(LiveProblem.noPrices);
       final found = LiveFound(query: query, fares: parsed.fares, observedAt: now, page: uri);
-      _recent.removeWhere((_, v) => now.difference(v.observedAt) >= cacheFor);
+      _recent.removeWhere((_, v) => !isWithin(v.observedAt, now, cacheFor));
       return _recent[key] = found;
     } on Exception {
       return const LiveFailed(LiveProblem.offline);

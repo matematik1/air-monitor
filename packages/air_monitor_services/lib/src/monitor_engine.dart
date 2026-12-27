@@ -93,7 +93,8 @@ final class MonitorEngine {
 
   /// Regular pass over all active watches that are due. [force] ignores the
   /// interval, e.g. for tests.
-  Future<List<WatchCheckResult>> runDue({bool force = false}) async {
+  /// [profileIds] limits it to the people using this device now.
+  Future<List<WatchCheckResult>> runDue({bool force = false, Set<String>? profileIds}) async {
     final now = _clock();
     await watches.expireOutdated(today: TravelDate.fromDateTime(now));
     await observations.applyRetention();
@@ -101,12 +102,12 @@ final class MonitorEngine {
     LiveProblem? liveProblem;
     if (search.registry.providers.isEmpty && live == null) return results;
     final interval = live == null ? regularInterval : liveInterval;
-    for (final watch in await watches.listActive()) {
+    for (final watch in await watches.listActive(profileIds: profileIds)) {
       final last = watch.lastSuccessAt;
-      if (!force && last != null && now.toUtc().difference(last) < interval) continue;
+      if (!force && last != null && isWithin(last, now, interval)) continue;
       final tried = watch.lastCheckedAt;
       final failed = watch.lastErrorCode != null;
-      if (!force && failed && tried != null && now.toUtc().difference(tried) < retryInterval) continue;
+      if (!force && failed && tried != null && isWithin(tried, now, retryInterval)) continue;
       // What stopped the live search for one watch stops it for all.
       final result = await _guarded(watch, useLive: liveProblem == null);
       liveProblem ??= switch (result.liveProblem) {
@@ -133,7 +134,7 @@ final class MonitorEngine {
     if (watch == null) return (null, CheckRefusal.notFound);
     if (live == null && search.registry.eligibleFor(watch.criteria).isEmpty) return (null, CheckRefusal.noProvider);
     final last = watch.lastCheckedAt;
-    if (!retry && last != null && _clock().toUtc().difference(last) < minManualInterval) {
+    if (!retry && last != null && isWithin(last, _clock(), minManualInterval)) {
       return (null, CheckRefusal.tooSoon);
     }
     return (await _guarded(watch), null);
@@ -151,7 +152,7 @@ final class MonitorEngine {
   List<DateCombination> datesFor(StoredWatch watch) {
     final today = TravelDate.fromDateTime(_clock());
     final criteria = watch.criteria;
-    final own = criteria.dateCombinations(today: today);
+    final own = criteria.dateCombinations(today: today).take(limits.maxDateCombinations).toList();
     if (watch.flight != null) return own;
     final inbound = criteria.inbound;
     final extra = watch.rule.alternativeDateDays;
@@ -278,7 +279,23 @@ final class MonitorEngine {
   }) async {
     final now = _clock();
     final today = TravelDate.fromDateTime(now);
+    // Fetched first: nothing slow may happen inside the transaction.
     final snapshot = fares.isEmpty ? null : await rates.current();
+    // A price without its alert would make the drop look old next time.
+    return observations.atomically(() => _store(watch, fares, now, today, snapshot, error, liveProblem, isLive, flightMissing));
+  }
+
+  Future<WatchCheckResult> _store(
+    StoredWatch watch,
+    List<FoundFare> fares,
+    DateTime now,
+    TravelDate today,
+    ExchangeRateSnapshot? snapshot,
+    ProviderErrorCode? error,
+    LiveProblem? liveProblem,
+    bool isLive,
+    bool flightMissing,
+  ) async {
     final history = await deliveries.history(watch.id);
     final ownDates = watch.criteria.dateCombinations(today: today).toSet();
     final bestOwn = _best(fares.where((f) => ownDates.contains(f.query.dates)), snapshot);
@@ -315,6 +332,7 @@ final class MonitorEngine {
           observedAt: offer.observedAt,
           dataKind: offer.dataKind,
           nature: offer.nature,
+          ageUncertainty: offer.ageUncertainty ?? Duration.zero,
         ),
         now: now,
         today: today,

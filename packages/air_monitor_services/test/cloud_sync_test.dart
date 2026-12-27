@@ -44,7 +44,7 @@ final class Device {
 
   Future<void> sync(CloudGateway cloud) => CloudSync(
     queue: SyncQueueRepository(db, clock: clock),
-    records: SyncRepository(db),
+    records: SyncRepository(db, clock: clock),
     device: DeviceStateRepository(db),
     gateway: cloud,
   ).run(profile.id);
@@ -142,6 +142,34 @@ void main() {
     );
     await phone.sync(cloud);
     expect((await phone.watches.listForProfile(phone.profile.id)).map((w) => w.id), [good.id]);
+  });
+
+  test('a tampered record can neither freeze the app nor come from the future', () async {
+    final good = await pc.add();
+    await pc.sync(cloud);
+    final record = cloud.watches[good.id]!.$1;
+    final base = record.data['watch'] as Map<String, dynamic>;
+    void plant(String id, Map<String, dynamic> watch, DateTime at) =>
+        cloud.watches[id] = (SyncRecord(id: id, data: {...record.data, 'watch': watch}, updatedAt: at), false, 9);
+    plant('00000000-0000-4000-8000-00000000000c', {...base, 'outboundFlexDays': 9000}, record.updatedAt);
+    plant('00000000-0000-4000-8000-00000000000d', {...base, 'adults': 400}, record.updatedAt);
+    plant('00000000-0000-4000-8000-00000000000e', base, now.add(const Duration(days: 30)));
+    await phone.sync(cloud);
+    expect((await phone.watches.listForProfile(phone.profile.id)).map((w) => w.id), [good.id]);
+  });
+
+  test('an edit made with a clock ahead gives way to a later honest one', () async {
+    final id = (await pc.add()).id;
+    await pc.sync(cloud);
+    await phone.sync(cloud);
+    final right = now;
+    now = now.add(const Duration(days: 60));
+    await phone.watches.setStatus(profileId: phone.profile.id, watchId: id, status: WatchStatus.paused);
+    now = right.add(const Duration(minutes: 5));
+    await pc.watches.setStatus(profileId: pc.profile.id, watchId: id, status: WatchStatus.active);
+    await pc.sync(cloud);
+    final change = cloud.watches[id]!.$1;
+    expect(await SyncRepository(phone.db, clock: () => now).applyWatch(phone.profile.id, change), isTrue);
   });
 
   test('synced times are stored in UTC like local ones', () async {
