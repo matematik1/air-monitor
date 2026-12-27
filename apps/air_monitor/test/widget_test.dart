@@ -346,6 +346,27 @@ void main() {
     expect(BrowserPageLoader.decode('{"url":"about:blank","data":null}'), isNull);
   });
 
+  test('the passage page of a first visit is allowed only back to the results', () async {
+    String via(String url) => 'https://www.google.com/sgsync?url=$url&sig=1_a&sg_fe=flights';
+    const results = 'https://www.google.com/travel/flights?hl%3Den%26q%3DBUD';
+    expect(BrowserRules.isAllowed(via(results)), isTrue);
+    expect(BrowserRules.isAllowed(via('https://evil.example/travel/flights')), isFalse);
+    expect(BrowserRules.isAllowed(via('http://www.google.com/travel/flights')), isFalse);
+    expect(BrowserRules.isAllowed(via('https://www.google.com/url?q%3Dhttps://evil.example')), isFalse);
+    expect(BrowserRules.isAllowed('https://www.google.com/sgsync'), isFalse);
+    expect(BrowserRules.isAllowed(via(results).replaceFirst('www.google.com/sg', 'evil.example/sg')), isFalse);
+
+    final pages = [LoadedPage(Uri.parse(via(results)), null), LoadedPage(Uri.parse(results), '[]')];
+    final page = await BrowserPageLoader.waitForData(
+      () async => pages.length > 1 ? pages.removeAt(0) : pages.single,
+      isFinished: () => false,
+      isFailed: () => false,
+      timeout: const Duration(seconds: 2),
+      poll: const Duration(milliseconds: 5),
+    );
+    expect(page.data, '[]');
+  });
+
   test('a browser that got stuck is replaced before the next page', () async {
     final browsers = [_FakeBrowser(''), _FakeBrowser('{"url":"https://www.google.com/travel/flights","data":"[]"}')];
     var opened = 0;

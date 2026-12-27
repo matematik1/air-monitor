@@ -23,7 +23,17 @@ abstract final class BrowserRules {
     return uri.host == GoogleFlightsLink.host &&
         (uri.path == GoogleFlightsLink.path ||
             uri.path == '${GoogleFlightsLink.path}/unsupported' ||
-            uri.path.startsWith('/sorry'));
+            uri.path.startsWith('/sorry') ||
+            isPassage(url));
+  }
+
+  /// A first visit sometimes goes through this page of Google, which returns
+  /// to the result page by itself. Blocking it left a blank page.
+  static bool isPassage(String? url) {
+    final uri = Uri.tryParse(url ?? '');
+    if (uri == null || uri.host != GoogleFlightsLink.host || uri.path != '/sgsync') return false;
+    final next = uri.queryParameters['url'] ?? '';
+    return next.startsWith('https://') && isResultPage(next);
   }
 
   /// Android also asks about frames inside the page; Windows only ever asks
@@ -106,7 +116,7 @@ final class BrowserPageLoader implements PageLoader {
       onPageStarted: (url) {
         if (!BrowserRules.isAllowed(url)) _failed = true;
       },
-      onPageFinished: (url) => _finished = url != 'about:blank',
+      onPageFinished: (url) => _finished = url != 'about:blank' && !BrowserRules.isPassage(url),
       onWebResourceError: (error) {
         // Windows reports only the page itself and leaves the flag out.
         final url = error.url;
@@ -142,8 +152,7 @@ final class BrowserPageLoader implements PageLoader {
         timeout: timeout,
       );
     } on TimeoutException {
-      // It still answers small calls, but a view that got stuck once never
-      // loads a page again.
+      // It may still answer small calls while its page is stuck for good.
       isHealthy = false;
       rethrow;
     } finally {
@@ -175,7 +184,9 @@ final class BrowserPageLoader implements PageLoader {
       if (isFailed()) throw const SocketException('Page did not load');
       final seen = await look();
       if (seen == null) continue;
-      if (seen.data != null || !BrowserRules.isResultPage(seen.url.toString())) return seen;
+      final url = seen.url.toString();
+      if (BrowserRules.isPassage(url)) continue;
+      if (seen.data != null || !BrowserRules.isResultPage(url)) return seen;
       if (isFinished()) finishedAt ??= clock.elapsed;
       if (finishedAt != null && clock.elapsed - finishedAt > grace) return seen;
     }
