@@ -55,7 +55,10 @@ Future<WebViewController> createBrowser({NavigationDelegate? delegate}) async {
 
 /// Loads result pages out of sight and hands over the data they carry.
 final class BrowserPageLoader implements PageLoader {
-  BrowserPageLoader({this.timeout = const Duration(seconds: 75)});
+  BrowserPageLoader({this.timeout = const Duration(seconds: 75), this.create});
+
+  /// Another browser, for tests.
+  final Future<WebViewController> Function()? create;
 
   /// Slow phones need most of it; without a connection the load fails at once.
   final Duration timeout;
@@ -116,7 +119,7 @@ final class BrowserPageLoader implements PageLoader {
   /// The browser may be busy updating itself; a failed start is not kept.
   Future<WebViewController> _open() async {
     try {
-      return await (_browser ??= _create()).timeout(timeout);
+      return await (_browser ??= (create ?? _create)()).timeout(timeout);
     } on Object {
       _browser = null;
       rethrow;
@@ -138,13 +141,19 @@ final class BrowserPageLoader implements PageLoader {
         isFailed: () => _failed,
         timeout: timeout,
       );
+    } on TimeoutException {
+      // It still answers small calls, but a view that got stuck once never
+      // loads a page again.
+      isHealthy = false;
+      rethrow;
     } finally {
       // Nothing keeps running on the page between checks.
       isHealthy = await _quietly(browser.runJavaScript(_markOld)) && isHealthy;
       isHealthy = await _quietly(browser.loadRequest(Uri.parse('about:blank'))) && isHealthy;
       // Windows keeps the addresses, and so the trips, in a plain file.
       if (Platform.isWindows) isHealthy = await _quietly(browser.clearCache()) && isHealthy;
-      // A browser that crashed or hangs is replaced before the next page.
+      // A browser that crashed, hangs or got stuck is replaced before the
+      // next page.
       if (!isHealthy) _browser = null;
     }
   }

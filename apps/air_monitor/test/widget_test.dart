@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
@@ -20,6 +21,7 @@ import 'package:air_monitor_services/air_monitor_services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:intl/date_symbol_data_local.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:webview_flutter/webview_flutter.dart';
 
 import 'support.dart';
 
@@ -344,6 +346,20 @@ void main() {
     expect(BrowserPageLoader.decode('{"url":"about:blank","data":null}'), isNull);
   });
 
+  test('a browser that got stuck is replaced before the next page', () async {
+    final browsers = [_FakeBrowser(''), _FakeBrowser('{"url":"https://www.google.com/travel/flights","data":"[]"}')];
+    var opened = 0;
+    final loader = BrowserPageLoader(
+      timeout: const Duration(milliseconds: 700),
+      create: () async => browsers[opened++],
+    );
+    final page = Uri.parse('https://www.google.com/travel/flights');
+    await expectLater(loader.load(page), throwsA(isA<TimeoutException>()));
+    expect((await loader.load(page)).data, '[]');
+    await loader.load(page);
+    expect(opened, 2);
+  });
+
   test('data that arrives after the page has finished is still taken', () async {
     final page = Uri.parse('https://www.google.com/travel/flights?tfs=x');
     Future<LoadedPage> wait(LoadedPage? Function(int look) answer) {
@@ -498,4 +514,17 @@ final class _MemoryKeys implements DatabaseKeyStore {
     kept = key;
     key = null;
   }
+}
+
+/// Accepts everything and always gives the same answer about the page.
+final class _FakeBrowser implements WebViewController {
+  _FakeBrowser(this.answer);
+
+  final String answer;
+
+  @override
+  Future<Object> runJavaScriptReturningResult(String javaScript) async => answer;
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => Future<void>.value();
 }
