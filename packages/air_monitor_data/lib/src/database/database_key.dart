@@ -1,8 +1,7 @@
 import 'dart:math';
 
 /// 256-bit random key for the local database. Generated on the device and
-/// kept only in OS secure storage (Android Keystore / Windows Credential
-/// Manager); never synced, logged or sent anywhere.
+/// kept only in OS secure storage (Android Keystore / Windows DPAPI); never synced, logged or sent anywhere.
 final class DatabaseKey {
   DatabaseKey._(this.hex);
 
@@ -46,7 +45,10 @@ final class DatabaseKey {
 abstract interface class DatabaseKeyStore {
   Future<DatabaseKey?> read();
   Future<void> write(DatabaseKey key);
-  Future<void> delete();
+
+  /// Makes room for a new key but keeps the old one under [label]: with it
+  /// the database that was set aside may still be rescued.
+  Future<void> setAside(String label);
 }
 
 /// The database file exists but its key is gone (e.g. OS storage was

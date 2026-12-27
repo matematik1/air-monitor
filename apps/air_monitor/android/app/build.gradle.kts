@@ -6,11 +6,20 @@ plugins {
     id("dev.flutter.flutter-gradle-plugin")
 }
 
-// Release signing: android/key.properties (gitignored). Without it the APK is
-// signed with the debug key, which is fine for private testing only.
+// Release signing: android/key.properties (gitignored). Without it a release
+// build stops: anyone could replace an app signed with the public debug key.
+// For a private test: ORG_GRADLE_PROJECT_allowDebugSigning=true.
 val signing = Properties().apply {
     val file = rootProject.file("key.properties")
     if (file.exists()) file.inputStream().use { load(it) }
+}
+val allowDebugSigning = providers.gradleProperty("allowDebugSigning").isPresent
+
+gradle.taskGraph.whenReady {
+    val packsRelease = allTasks.any { it.project == project && it.name == "packageRelease" }
+    if (packsRelease && !signing.containsKey("storeFile") && !allowDebugSigning) {
+        throw GradleException("android/key.properties is missing: a release needs its own signing key")
+    }
 }
 
 android {
@@ -52,7 +61,8 @@ android {
 
     buildTypes {
         release {
-            signingConfig = signingConfigs.findByName("release") ?: signingConfigs.getByName("debug")
+            signingConfig = signingConfigs.findByName("release")
+                ?: if (allowDebugSigning) signingConfigs.getByName("debug") else null
         }
     }
 }

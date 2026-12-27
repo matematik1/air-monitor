@@ -79,6 +79,7 @@ class _WatchCard extends StatelessWidget {
               final summary = WatchSummary.of(
                 snapshot.data ?? const [],
                 ownDates: WatchSummary.ownDates(watch.criteria),
+                now: services.clock(),
               );
               final latest = summary.latest;
               final change = summary.changePercent;

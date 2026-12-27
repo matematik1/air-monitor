@@ -5,6 +5,7 @@ import 'package:air_monitor_data/air_monitor_data.dart';
 
 import '../infrastructure/account/account_service.dart';
 import '../infrastructure/account/telegram_service.dart';
+import '../infrastructure/live/browser_data.dart';
 import '../infrastructure/live/live_setup.dart';
 import '../infrastructure/notifications/alert_dispatcher.dart';
 import '../infrastructure/notifications/local_notifier.dart';
@@ -43,6 +44,7 @@ sealed class AppRuntime {
       account: account,
       notifier: notifier,
       telegram: telegram,
+      forgetBrowser: BrowserData.forget,
     );
     controller.addListener(() => language = controller.profile.locale);
     if (!background) controller.listenToAccount();

@@ -47,7 +47,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get storageResetConfirm =>
-      'The old file is kept next to the new one as a backup, but it cannot be read without its key. Continue?';
+      'The old file and its key are kept next to the new one as a backup. Continue?';
 
   @override
   String get retry => 'Try again';
@@ -86,7 +86,8 @@ class AppLocalizationsEn extends AppLocalizations {
       'We sell nothing. You buy on the airline\'s or seller\'s site, which shows the final price.';
 
   @override
-  String get welcomePoint3 => 'Your data stays on your device, encrypted.';
+  String get welcomePoint3 =>
+      'Your watches and history are stored on your device, encrypted.';
 
   @override
   String get welcomeStart => 'Start searching';
@@ -775,7 +776,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get accountGuest =>
-      'You are in guest mode. Data stays on this device.';
+      'You are in guest mode. Watches and history stay on this device; for prices, Google and our server receive only the search itself.';
 
   @override
   String accountSignedIn(String email) {
@@ -790,6 +791,28 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get signUpEmail => 'Create account';
+
+  @override
+  String get agoUnknown => 'at an unknown time';
+
+  @override
+  String get signOutBody =>
+      'Watches and history of this account are also stored on this device. If others use it, delete them here; they stay in the cloud and come back when you sign in again.';
+
+  @override
+  String get signOutUnsynced =>
+      'Some changes have not reached the cloud yet. If you delete the copy here, they will be lost.';
+
+  @override
+  String get signOutKeep => 'Keep the copy';
+
+  @override
+  String get signOutDelete => 'Sign out and delete';
+
+  @override
+  String priceAsOf(String time) {
+    return 'Price as of $time';
+  }
 
   @override
   String get signOut => 'Sign out';
@@ -885,7 +908,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get clearDataConfirm =>
-      'All watches, history and alerts of this profile will be deleted.';
+      'All watches, history and alerts on this device will be deleted, also those of accounts used here before. Copies in the cloud stay.';
 
   @override
   String get aboutTitle => 'About';
@@ -903,7 +926,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get privacyBody =>
-      'On this device: routes, dates, number and ages of passengers, prices. The database is encrypted. We never collect names, passports or payment data.\n\nTo show the current price, the app opens Google Flights on your device: Google receives the route, dates, number of passengers and your IP address. You can switch this off in Settings.\n\nSearches send only airport codes, the travel month and currency to our server. To limit abuse, the server keeps an anonymised fingerprint of the IP address for up to 2 days.\n\nIf you sign in, your email, watches and 15 days of history are copied to the cloud (Supabase, EU). You can delete them in Settings.';
+      'On this device: routes, dates, number and ages of passengers, prices. The database is encrypted. We never collect names, passports or payment data.\n\nTo show the current price, the app opens Google Flights on your device: Google receives the route, dates, number of passengers and your IP address. You can switch this off in Settings.\n\nSearches send only airport codes, the travel month and currency to our server (Cloudflare), which asks Aviasales (Travelpayouts) without passing on anything about you. To limit abuse, the server keeps an anonymised fingerprint of the IP address for up to 2 days. Exchange rates come from the National Bank of Ukraine, which sees your IP address.\n\nIf you sign in, your email, watches and 15 days of history are copied to the cloud (Supabase, EU). Prices you pinned stay until you remove them. You can delete everything in Settings.\n\nIf you connect Telegram, we store your chat number, and the text of an alert waits in the cloud until it is sent. Disconnecting in Settings or sending /stop to the bot removes both.';
 
   @override
   String get licenses => 'Licences';

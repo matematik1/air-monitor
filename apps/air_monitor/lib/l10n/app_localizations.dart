@@ -167,7 +167,7 @@ abstract class AppLocalizations {
   /// No description provided for @storageResetConfirm.
   ///
   /// In en, this message translates to:
-  /// **'The old file is kept next to the new one as a backup, but it cannot be read without its key. Continue?'**
+  /// **'The old file and its key are kept next to the new one as a backup. Continue?'**
   String get storageResetConfirm;
 
   /// No description provided for @retry.
@@ -239,7 +239,7 @@ abstract class AppLocalizations {
   /// No description provided for @welcomePoint3.
   ///
   /// In en, this message translates to:
-  /// **'Your data stays on your device, encrypted.'**
+  /// **'Your watches and history are stored on your device, encrypted.'**
   String get welcomePoint3;
 
   /// No description provided for @welcomeStart.
@@ -1319,7 +1319,7 @@ abstract class AppLocalizations {
   /// No description provided for @accountGuest.
   ///
   /// In en, this message translates to:
-  /// **'You are in guest mode. Data stays on this device.'**
+  /// **'You are in guest mode. Watches and history stay on this device; for prices, Google and our server receive only the search itself.'**
   String get accountGuest;
 
   /// No description provided for @accountSignedIn.
@@ -1345,6 +1345,42 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Create account'**
   String get signUpEmail;
+
+  /// No description provided for @agoUnknown.
+  ///
+  /// In en, this message translates to:
+  /// **'at an unknown time'**
+  String get agoUnknown;
+
+  /// No description provided for @signOutBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Watches and history of this account are also stored on this device. If others use it, delete them here; they stay in the cloud and come back when you sign in again.'**
+  String get signOutBody;
+
+  /// No description provided for @signOutUnsynced.
+  ///
+  /// In en, this message translates to:
+  /// **'Some changes have not reached the cloud yet. If you delete the copy here, they will be lost.'**
+  String get signOutUnsynced;
+
+  /// No description provided for @signOutKeep.
+  ///
+  /// In en, this message translates to:
+  /// **'Keep the copy'**
+  String get signOutKeep;
+
+  /// No description provided for @signOutDelete.
+  ///
+  /// In en, this message translates to:
+  /// **'Sign out and delete'**
+  String get signOutDelete;
+
+  /// No description provided for @priceAsOf.
+  ///
+  /// In en, this message translates to:
+  /// **'Price as of {time}'**
+  String priceAsOf(String time);
 
   /// No description provided for @signOut.
   ///
@@ -1499,7 +1535,7 @@ abstract class AppLocalizations {
   /// No description provided for @clearDataConfirm.
   ///
   /// In en, this message translates to:
-  /// **'All watches, history and alerts of this profile will be deleted.'**
+  /// **'All watches, history and alerts on this device will be deleted, also those of accounts used here before. Copies in the cloud stay.'**
   String get clearDataConfirm;
 
   /// No description provided for @aboutTitle.
@@ -1529,7 +1565,7 @@ abstract class AppLocalizations {
   /// No description provided for @privacyBody.
   ///
   /// In en, this message translates to:
-  /// **'On this device: routes, dates, number and ages of passengers, prices. The database is encrypted. We never collect names, passports or payment data.\n\nTo show the current price, the app opens Google Flights on your device: Google receives the route, dates, number of passengers and your IP address. You can switch this off in Settings.\n\nSearches send only airport codes, the travel month and currency to our server. To limit abuse, the server keeps an anonymised fingerprint of the IP address for up to 2 days.\n\nIf you sign in, your email, watches and 15 days of history are copied to the cloud (Supabase, EU). You can delete them in Settings.'**
+  /// **'On this device: routes, dates, number and ages of passengers, prices. The database is encrypted. We never collect names, passports or payment data.\n\nTo show the current price, the app opens Google Flights on your device: Google receives the route, dates, number of passengers and your IP address. You can switch this off in Settings.\n\nSearches send only airport codes, the travel month and currency to our server (Cloudflare), which asks Aviasales (Travelpayouts) without passing on anything about you. To limit abuse, the server keeps an anonymised fingerprint of the IP address for up to 2 days. Exchange rates come from the National Bank of Ukraine, which sees your IP address.\n\nIf you sign in, your email, watches and 15 days of history are copied to the cloud (Supabase, EU). Prices you pinned stay until you remove them. You can delete everything in Settings.\n\nIf you connect Telegram, we store your chat number, and the text of an alert waits in the cloud until it is sent. Disconnecting in Settings or sending /stop to the bot removes both.'**
   String get privacyBody;
 
   /// No description provided for @licenses.

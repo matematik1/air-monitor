@@ -175,7 +175,7 @@ packages:
     source: hosted
     version: "1.3.3"
   ffi:
-    dependency: transitive
+    dependency: "direct main"
     description:
       name: ffi
       sha256: "6d7fd89431262d8f3125e81b50d3847a091d846eafcd4fdb88dd06f36d705a45"
@@ -994,10 +994,9 @@ packages:
   webview_win_floating:
     dependency: "direct main"
     description:
-      name: webview_win_floating
-      sha256: a6f174d06c52100b5be4576dc3bb703197c19062c165ca22b96322f3a2570842
-      url: "https://pub.dev"
-    source: hosted
+      path: "../../third_party/webview_win_floating"
+      relative: true
+    source: path
     version: "3.0.4"
   win32:
     dependency: transitive

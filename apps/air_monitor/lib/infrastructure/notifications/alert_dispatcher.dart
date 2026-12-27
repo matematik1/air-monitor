@@ -52,12 +52,16 @@ final class AlertDispatcher {
   final Map<NotificationChannel, AlertChannel> _channels;
   bool _busy = false;
 
-  Future<int> flush() async {
+  /// [profileIds] limits it to people who may see the alerts here now.
+  Future<int> flush({Set<String>? profileIds}) async {
     if (_busy) return 0;
     _busy = true;
     var sent = 0;
     try {
-      for (final delivery in await _services.deliveries.due(channels: _channels.keys.toSet())) {
+      for (final delivery in await _services.deliveries.due(
+        channels: _channels.keys.toSet(),
+        profileIds: profileIds,
+      )) {
         final channel = _channels[delivery.channel];
         final message = await _render(delivery);
         if (channel == null || message == null) {
@@ -103,12 +107,15 @@ final class AlertDispatcher {
         l10n.notifyWas(formats.money(Money.ofMinor(previous, fare.total.currency))),
       l10n.notifyBody(
         formats.dates(fare.dates),
-        formats.seen(
-          nature: fare.nature,
-          observedAt: fare.observedAt,
-          uncertainty: fare.ageUncertainty,
-          now: _services.clock(),
-        ),
+        // Telegram may deliver it hours later, when "just now" is not true.
+        delivery.channel == NotificationChannel.telegram
+            ? formats.seenAt(fare.observedAt, uncertainty: fare.ageUncertainty)
+            : formats.seen(
+                nature: fare.nature,
+                observedAt: fare.observedAt,
+                uncertainty: fare.ageUncertainty,
+                now: _services.clock(),
+              ),
       ),
       if (delivery.extraDates > 0) l10n.notifyMore(delivery.extraDates),
     ].join(' ');

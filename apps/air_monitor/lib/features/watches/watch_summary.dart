@@ -24,8 +24,11 @@ final class WatchSummary {
 
   /// [history] is newest first. Only the currency of the newest entry is
   /// used, so different quote currencies are never mixed in one line.
-  factory WatchSummary.of(List<StoredObservation> history, {required Set<DateCombination> ownDates}) {
-    final own = history.where((o) => ownDates.contains(o.dates)).toList();
+  factory WatchSummary.of(List<StoredObservation> history, {required Set<DateCombination> ownDates, DateTime? now}) {
+    // A time from the future was written by a wrong clock and would stay
+    // "the latest price" until then.
+    final latestTime = (now ?? DateTime.now()).add(clockTolerance);
+    final own = history.where((o) => ownDates.contains(o.dates) && !o.observedAt.isAfter(latestTime)).toList();
     if (own.isEmpty) return WatchSummary._(null, null, const []);
     final currency = own.first.total.currency;
     final byDay = <TravelDate, StoredObservation>{};

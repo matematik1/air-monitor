@@ -35,12 +35,27 @@ class AccountService {
           pkceAsyncStorage: const SecurePkceStorage(),
           // Windows receives the answer on a loopback address instead.
           detectSessionInUri: Platform.isAndroid,
+          detectSessionInUriPredicate: isSignInAnswer,
         ),
       );
       return AccountService._(supabase.client);
     } on Object {
       return null;
     }
+  }
+
+  /// Any app or web page can open our address. Ready-made tokens in it would
+  /// sign the user in to a stranger's account, so only a one-time code counts:
+  /// it is worthless without the secret this device kept when it asked.
+  @visibleForTesting
+  static bool isSignInAnswer(Uri uri) {
+    final own = Uri.parse(androidCallback);
+    final path = uri.path.isEmpty || uri.path == '/';
+    if (uri.scheme != own.scheme || uri.host != own.host || !path || uri.hasFragment && uri.fragment.contains('=')) {
+      return false;
+    }
+    final names = uri.queryParameters.keys;
+    return names.contains('code') && !names.any((n) => n.endsWith('_token'));
   }
 
   User? get user => _client.auth.currentUser;
@@ -129,9 +144,14 @@ class AccountService {
 /// [CloudGateway] on Supabase tables and functions. Ownership is enforced by
 /// the database, not here.
 final class SupabaseGateway implements CloudGateway {
-  SupabaseGateway(this._client);
+  SupabaseGateway(this._client, {required this.userId});
 
   final SupabaseClient _client;
+
+  /// Whose data is being synced. The session may change in the middle of a
+  /// sync; one person's records must never reach another's account.
+  final String userId;
+
   static const int _page = 500;
 
   @override
@@ -209,9 +229,18 @@ final class SupabaseGateway implements CloudGateway {
   /// malformed id.
   static const _recordErrors = {'54000', '22023', '23514', '22P02'};
 
-  static Future<T> _call<T>(Future<T> Function() action) async {
+  void _checkUser() {
+    if (_client.auth.currentUser?.id != userId) throw const CloudUnavailable('session_changed');
+  }
+
+  Future<T> _call<T>(Future<T> Function() action) async {
+    _checkUser();
     try {
-      return await action().timeout(const Duration(seconds: 20));
+      final result = await action().timeout(const Duration(seconds: 20));
+      _checkUser();
+      return result;
+    } on CloudUnavailable {
+      rethrow;
     } on PostgrestException catch (e) {
       final code = e.code;
       if (_recordErrors.contains(code)) throw CloudRejected(code!);

@@ -6,10 +6,17 @@ import 'package:path_provider/path_provider.dart';
 import '../../app/app_config.dart';
 import '../../app/app_services.dart';
 
+/// Newest prices of one watch that fit into the file.
+const int _maxHistory = 5000;
+
 /// Writes the profile's data as readable JSON (GDPR-style export). Returns
 /// the file path.
 Future<String> exportProfile(AppServices services, String profileId, {Directory? directory}) async {
   final watches = await services.watches.listForProfile(profileId);
+  final histories = {
+    for (final w in watches)
+      w.id: await services.observations.history(profileId: profileId, watchId: w.id, limit: _maxHistory + 1),
+  };
   final data = {
     'app': 'Air Monitor',
     'version': AppConfig.version,
@@ -29,8 +36,9 @@ Future<String> exportProfile(AppServices services, String profileId, {Directory?
           'status': w.status.name,
           'maxPrice': w.rule.urgentMaxTotal?.toString(),
           'dropPercent': w.rule.dropThresholdBasisPoints / 100,
+          'historyIsComplete': histories[w.id]!.length <= _maxHistory,
           'history': [
-            for (final o in await services.observations.history(profileId: profileId, watchId: w.id, limit: 500))
+            for (final o in histories[w.id]!.take(_maxHistory))
               {
                 'seenAt': o.observedAt.toIso8601String(),
                 'dates': o.dates.signature,
@@ -48,8 +56,14 @@ Future<String> exportProfile(AppServices services, String profileId, {Directory?
       await getDownloadsDirectory() ??
       (Platform.isAndroid ? await getExternalStorageDirectory() : null) ??
       await getApplicationDocumentsDirectory();
-  final day = services.today.toIso();
-  final file = File('${dir.path}${Platform.pathSeparator}air-monitor-$day.json');
+  final stamp = services.clock().toLocal().toIso8601String().substring(0, 19).replaceAll(':', '-').replaceAll('T', '_');
+  final base = '${dir.path}${Platform.pathSeparator}air-monitor-$stamp';
+  var file = File('$base.json');
+  // Never over an earlier export or anything else.
+  for (var i = 2; await file.exists(); i++) {
+    file = File('$base-$i.json');
+  }
+  await file.create(exclusive: true);
   await file.writeAsString(const JsonEncoder.withIndent('  ').convert(data), flush: true);
   return file.path;
 }

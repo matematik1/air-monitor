@@ -67,7 +67,7 @@ class _WatchDetailScreenState extends State<WatchDetailScreen> {
     if (fare == null || !mounted) return;
     final app = AppScope.read(context);
     await app.services.monitor.addManualPrice(watch: watch, fare: fare);
-    await app.dispatcher.flush();
+    await app.deliver();
     if (mounted) _say(context.l10n.manualAdded);
   }
 
@@ -136,7 +136,11 @@ class _WatchDetailScreenState extends State<WatchDetailScreen> {
                 stream: services.observations.watchHistory(profileId: watch.profileId, watchId: watch.id),
                 builder: (context, history) {
                   final all = history.data ?? const <StoredObservation>[];
-                  final summary = WatchSummary.of(all, ownDates: WatchSummary.ownDates(watch.criteria));
+                  final summary = WatchSummary.of(
+                    all,
+                    ownDates: WatchSummary.ownDates(watch.criteria),
+                    now: services.clock(),
+                  );
                   final max = watch.rule.urgentMaxTotal;
                   final sameCurrency = summary.latest != null && max?.currency == summary.latest!.total.currency;
                   return PageBody(

@@ -40,7 +40,7 @@ class _AppShellState extends State<AppShell> {
       context: context,
       builder: (context) => AlertDialog(
         title: Text(l10n.moveGuestTitle),
-        content: Text(l10n.moveGuestBody(count)),
+        content: Text('${l10n.accountSignedIn(app.account?.email ?? '')}\n\n${l10n.moveGuestBody(count)}'),
         actions: [
           TextButton(onPressed: () => Navigator.pop(context, false), child: Text(l10n.moveGuestNo)),
           FilledButton(onPressed: () => Navigator.pop(context, true), child: Text(l10n.moveGuestYes)),

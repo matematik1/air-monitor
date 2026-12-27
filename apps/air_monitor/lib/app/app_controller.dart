@@ -22,6 +22,7 @@ final class AppController extends ChangeNotifier {
     this.account,
     this.notifier,
     this.telegram,
+    this.forgetBrowser,
   });
 
   final AppServices services;
@@ -31,6 +32,9 @@ final class AppController extends ChangeNotifier {
   final AccountService? account;
   final LocalNotifier? notifier;
   final TelegramService? telegram;
+
+  /// Removes everything the built-in browser keeps on this device.
+  final Future<void> Function()? forgetBrowser;
 
   /// Windows tray integration; `null` elsewhere.
   DesktopShell? desktop;
@@ -99,6 +103,37 @@ final class AppController extends ChangeNotifier {
     await sync();
   }
 
+  /// People whose watches this device checks and shows: the active profile
+  /// and the guest one. An account that signed out stays silent.
+  Future<Set<String>> _present() async => {
+    _profile.id,
+    for (final p in await services.profiles.list())
+      if (p.kind == ProfileKind.guest) p.id,
+  };
+
+  /// Sends waiting alerts of the people using this device now.
+  Future<void> deliver() async => dispatcher.flush(profileIds: await _present());
+
+  /// Changes that have not reached the cloud yet.
+  Future<bool> hasUnsyncedChanges() async {
+    final db = services.database;
+    return (await (db.select(db.syncQueue)..where((q) => q.profileId.equals(_profile.id))).get()).isNotEmpty;
+  }
+
+  /// Signs out; with [deleteLocal] the account's copy on this device goes too.
+  Future<void> signOut({required bool deleteLocal}) async {
+    final account = this.account;
+    if (account == null) return;
+    final old = _profile;
+    await account.signOut();
+    await _accountChanged(null);
+    if (deleteLocal && old.kind == ProfileKind.account) {
+      await services.profiles.delete(old.id);
+      await forgetBrowser?.call();
+      notifyListeners();
+    }
+  }
+
   /// Watches kept in guest mode that could move into the account.
   Future<int> guestWatchCount() async {
     final guest = (await services.profiles.list()).where((p) => p.kind == ProfileKind.guest).firstOrNull;
@@ -122,9 +157,9 @@ final class AppController extends ChangeNotifier {
     try {
       await CloudSync(
         queue: SyncQueueRepository(services.database, clock: services.clock),
-        records: SyncRepository(services.database),
+        records: SyncRepository(services.database, clock: services.clock),
         device: services.device,
-        gateway: SupabaseGateway(account.client),
+        gateway: SupabaseGateway(account.client, userId: _profile.authUserId!),
       ).run(_profile.id);
       await services.device.writeTime(DeviceStateRepository.lastSyncSuccess, services.clock());
       _syncFailed = false;
@@ -136,10 +171,14 @@ final class AppController extends ChangeNotifier {
     }
   }
 
-  /// Removes the active profile's local data and starts a fresh guest.
+  /// Removes all local data, also of accounts that signed out here earlier,
+  /// and starts a fresh guest.
   Future<void> deleteProfileData() async {
     final old = _profile;
-    await services.profiles.delete(old.id);
+    for (final profile in await services.profiles.list()) {
+      await services.profiles.delete(profile.id);
+    }
+    await forgetBrowser?.call();
     await switchProfile(
       await services.profiles.ensureGuest(locale: old.locale, displayCurrency: old.displayCurrency, market: old.market),
     );
@@ -151,6 +190,7 @@ final class AppController extends ChangeNotifier {
     final accountProfile = _profile;
     if (!await account.deleteAccount()) return false;
     await services.profiles.delete(accountProfile.id);
+    await forgetBrowser?.call();
     await switchProfile(
       await services.profiles.ensureGuest(
         locale: accountProfile.locale,
@@ -186,8 +226,8 @@ final class AppController extends ChangeNotifier {
     var results = const <WatchCheckResult>[];
     try {
       final now = services.clock();
-      results = await services.monitor.runDue(force: force);
-      await services.device.writeTime(DeviceStateRepository.lastMonitorRun, now);
+      results = await services.monitor.runDue(force: force, profileIds: await _present());
+      if (results.isNotEmpty) await services.device.writeTime(DeviceStateRepository.lastMonitorRun, now);
       if (results.any((r) => r.error == null)) {
         await services.device.writeTime(DeviceStateRepository.lastMonitorSuccess, now);
       }
@@ -197,7 +237,7 @@ final class AppController extends ChangeNotifier {
     }
     try {
       // Also after a failed check: earlier alerts may still be waiting.
-      await dispatcher.flush();
+      await deliver();
     } on Object {
       // Tried again on the next pass.
     } finally {
@@ -209,7 +249,7 @@ final class AppController extends ChangeNotifier {
 
   Future<(WatchCheckResult?, CheckRefusal?)> checkNow(String watchId, {bool retry = false}) async {
     final result = await services.monitor.checkNow(profileId: _profile.id, watchId: watchId, retry: retry);
-    await dispatcher.flush();
+    await deliver();
     return result;
   }
 

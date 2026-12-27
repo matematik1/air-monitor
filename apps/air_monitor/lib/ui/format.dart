@@ -71,11 +71,17 @@ final class Formats {
 
   String ago(DateTime instant, DateTime now) {
     final age = now.toUtc().difference(instant.toUtc());
+    if (age < -clockTolerance) return l10n.agoUnknown;
     if (age.inMinutes < 1) return l10n.agoNow;
     if (age.inMinutes < 60) return l10n.agoMinutes(age.inMinutes);
     if (age.inHours < 48) return l10n.agoHours(age.inHours);
     return l10n.agoDays(age.inDays);
   }
+
+  /// The same as a moment, for messages that may be read much later.
+  String seenAt(DateTime observedAt, {Duration? uncertainty}) => uncertainty != null && uncertainty.inHours >= 24
+      ? l10n.foundWithin
+      : l10n.priceAsOf(DateFormat('d MMM, HH:mm', locale).format(observedAt.toLocal()));
 
   /// Where the price comes from in time, e.g. "Found 5 hours ago".
   String seen({

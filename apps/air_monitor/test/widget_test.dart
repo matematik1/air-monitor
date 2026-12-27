@@ -3,10 +3,13 @@ import 'dart:io';
 
 import 'package:air_monitor/app/app.dart';
 import 'package:air_monitor/app/provider_setup.dart';
+import 'package:air_monitor/infrastructure/account/account_service.dart';
 import 'package:air_monitor/infrastructure/account/loopback_receiver.dart';
+import 'package:air_monitor/infrastructure/live/browser_data.dart';
 import 'package:air_monitor/infrastructure/live/browser_page_loader.dart';
 import 'package:air_monitor/infrastructure/storage/data_export.dart';
 import 'package:air_monitor/infrastructure/storage/local_storage.dart';
+import 'package:air_monitor/infrastructure/storage/secure_key_store.dart';
 import 'package:air_monitor/l10n/app_localizations.dart';
 import 'package:air_monitor/ui/format.dart';
 import 'package:air_monitor/ui/links.dart';
@@ -369,6 +372,10 @@ void main() {
     Future<int> get(String path) async =>
         (await (await client.getUrl(Uri.parse('http://127.0.0.1:${receiver.boundPort}$path'))).close()).statusCode;
     expect(await get('/favicon.ico'), 404);
+    expect(await get('/callback'), 404);
+    final picture = await client.getUrl(Uri.parse('http://127.0.0.1:${receiver.boundPort}/callback?code=evil'));
+    picture.headers.set('sec-fetch-dest', 'image');
+    expect((await picture.close()).statusCode, 404);
     expect(await get('/callback?code=abc'), 200);
     expect(await code, 'abc');
     client.close(force: true);
@@ -395,17 +402,90 @@ void main() {
   test('an unreadable database is set aside, not deleted', () async {
     final dir = await Directory.systemTemp.createTemp('air_monitor_reset_');
     await File('${dir.path}${Platform.pathSeparator}$databaseFileName').writeAsString('x');
-    final keys = _MemoryKeys()..key = DatabaseKey.generate();
+    final old = DatabaseKey.generate();
+    final keys = _MemoryKeys()..key = old;
     await setAsideUnreadableStorage(directory: dir, keyStore: keys);
     final names = dir.listSync().map((f) => f.uri.pathSegments.last).toList();
     expect(names.single, startsWith('$databaseFileName.unreadable-'));
-    expect(keys.key, isNull);
+    expect((keys.key, keys.kept), (null, old));
     await dir.delete(recursive: true);
+  });
+
+  test('the Windows key file survives damage to either copy', () async {
+    final dir = await Directory.systemTemp.createTemp('air_monitor_key_');
+    final shared = _MemoryKeys()..key = DatabaseKey.generate();
+    final old = shared.key;
+    final keys = WindowsKeyFile(shared, directory: dir);
+    expect(await keys.read(), old, reason: 'taken over from the earlier place');
+    shared.key = null;
+    expect(await keys.read(), old);
+    final file = File('${dir.path}${Platform.pathSeparator}air_monitor.key');
+    expect(String.fromCharCodes(await file.readAsBytes()), isNot(contains(old!.hex)));
+    shared.key = old;
+    await file.writeAsBytes([1, 2, 3]);
+    expect(await keys.read(), old);
+    await keys.setAside('old');
+    expect(await keys.read(), isNull);
+    expect(dir.listSync().single.path, endsWith('.old'));
+    await dir.delete(recursive: true);
+  }, skip: !Platform.isWindows);
+
+  test('the browser forgets the pages but keeps the cookie answer', () async {
+    final dir = await Directory.systemTemp.createTemp('air_monitor_web_');
+    final root = Directory('${dir.path}/browser');
+    final profile = '${root.path}/EBWebView/Default';
+    for (final name in ['History', 'Cache/data_0', 'Network/Cookies']) {
+      await File('$profile/$name').create(recursive: true);
+    }
+    await BrowserData.sweep(root);
+    expect(Directory(profile).listSync().map((e) => e.path.split(RegExp(r'[/\\]')).last), ['Network']);
+    await File('${root.path}.wipe').create();
+    await BrowserData.sweep(root);
+    expect(dir.listSync(), isEmpty);
+    await dir.delete(recursive: true);
+  });
+
+  test('only a one-time code from our own address signs in', () {
+    bool ok(String url) => AccountService.isSignInAnswer(Uri.parse(url));
+    expect(ok('airmonitor://login-callback?code=abc'), isTrue);
+    expect(ok('airmonitor://login-callback/?code=abc'), isTrue);
+    expect(ok('airmonitor://login-callback#access_token=x&refresh_token=y'), isFalse);
+    expect(ok('airmonitor://login-callback?code=a#access_token=x&refresh_token=y'), isFalse);
+    expect(ok('airmonitor://login-callback?code=a&access_token=x'), isFalse);
+    expect(ok('airmonitor://other?code=abc'), isFalse);
+    expect(ok('https://login-callback?code=abc'), isFalse);
+  });
+
+  testWidgets('deleting local data covers every profile of the device', (tester) async {
+    final app = await tester.runAsync(createTestApp);
+    await tester.runAsync(() async {
+      final services = app!.services;
+      final guest = app.controller.profile;
+      final old = await services.profiles.ensureAccount(authUserId: 'earlier', template: guest);
+      await services.watches.create(
+        profileId: old.id,
+        criteria: sampleCriteria(),
+        rule: AlertRule(),
+        today: services.today,
+      );
+      expect(await app.controller.runMonitor(force: true), isEmpty, reason: 'a signed-out account stays silent');
+      await app.controller.deleteProfileData();
+      expect((await services.profiles.list()).single.kind, ProfileKind.guest);
+      expect(await services.watches.listActive(), isEmpty);
+      await services.database.close();
+    });
+  });
+
+  testWidgets('Telegram gets the time of the price, not its age', (tester) async {
+    final formats = Formats(lookupAppLocalizations(const Locale('uk')));
+    expect(formats.seenAt(DateTime(2027, 1, 10, 14, 5)), contains('14:05'));
+    expect(formats.ago(testNow.add(const Duration(days: 3)), testNow), formats.l10n.agoUnknown);
   });
 }
 
 final class _MemoryKeys implements DatabaseKeyStore {
   DatabaseKey? key;
+  DatabaseKey? kept;
 
   @override
   Future<DatabaseKey?> read() async => key;
@@ -414,5 +494,8 @@ final class _MemoryKeys implements DatabaseKeyStore {
   Future<void> write(DatabaseKey value) async => key = value;
 
   @override
-  Future<void> delete() async => key = null;
+  Future<void> setAside(String label) async {
+    kept = key;
+    key = null;
+  }
 }

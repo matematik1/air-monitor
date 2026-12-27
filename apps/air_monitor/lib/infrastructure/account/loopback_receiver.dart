@@ -23,8 +23,16 @@ final class LoopbackReceiver {
     final result = Completer<String?>();
     final subscription = _server.listen((request) async {
       final uri = request.uri;
-      final isAnswer = request.method == 'GET' && uri.path == '/callback';
       final code = uri.queryParameters['code'];
+      // Web pages can call this address too, e.g. as a picture; only a page
+      // the browser really went to counts, and only under our own name.
+      final from = request.headers.value('sec-fetch-dest');
+      final isAnswer =
+          request.method == 'GET' &&
+          uri.path == '/callback' &&
+          const {'localhost', '127.0.0.1'}.contains(request.headers.host) &&
+          (from == null || from == 'document') &&
+          (code != null || uri.queryParameters.containsKey('error'));
       final ok = isAnswer && code != null && code.isNotEmpty && code.length <= 512;
       request.response
         ..statusCode = isAnswer ? 200 : 404

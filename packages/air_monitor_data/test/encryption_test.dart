@@ -14,7 +14,7 @@ final class MemoryKeyStore implements DatabaseKeyStore {
   Future<void> write(DatabaseKey key) async => stored = key;
 
   @override
-  Future<void> delete() async => stored = null;
+  Future<void> setAside(String label) async => stored = null;
 }
 
 void main() {

@@ -170,6 +170,9 @@ class _Monitor extends StatefulWidget {
 class _MonitorState extends State<_Monitor> {
   late bool _startup = DesktopShell.startsWithSystem;
 
+  /// Checks run once a day; two days without one deserve a look.
+  static bool _isOld(DateTime? last, DateTime now) => last != null && !isWithin(last, now, const Duration(days: 2));
+
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
@@ -180,12 +183,14 @@ class _MonitorState extends State<_Monitor> {
       title: l10n.monitorTitle,
       children: [
         StreamBuilder<String?>(
-          stream: services.device.watch(DeviceStateRepository.lastMonitorRun),
+          stream: services.device.watch(DeviceStateRepository.lastMonitorSuccess),
           builder: (context, snapshot) {
             final last = DateTime.tryParse(snapshot.data ?? '');
             return ListTile(
               contentPadding: EdgeInsets.zero,
-              leading: Icon(Icons.check_circle_outline, color: context.colors.secondary),
+              leading: _isOld(last, services.clock())
+                  ? Icon(Icons.warning_amber_rounded, color: context.colors.tertiary)
+                  : Icon(Icons.check_circle_outline, color: context.colors.secondary),
               title: Text(l10n.monitorActive),
               subtitle: Text(
                 [
@@ -295,6 +300,30 @@ class _Account extends StatefulWidget {
 class _AccountState extends State<_Account> {
   bool _busy = false;
 
+  Future<void> _signOut(BuildContext context) async {
+    final app = AppScope.read(context);
+    await app.sync();
+    final isUnsynced = await app.hasUnsyncedChanges();
+    if (!context.mounted) return;
+    final l10n = context.l10n;
+    final deleteLocal = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text(l10n.signOut),
+        content: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 420),
+          child: Text(isUnsynced ? '${l10n.signOutBody}\n\n${l10n.signOutUnsynced}' : l10n.signOutBody),
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(context), child: Text(l10n.cancel)),
+          TextButton(onPressed: () => Navigator.pop(context, false), child: Text(l10n.signOutKeep)),
+          FilledButton(onPressed: () => Navigator.pop(context, true), child: Text(l10n.signOutDelete)),
+        ],
+      ),
+    );
+    if (deleteLocal != null) await app.signOut(deleteLocal: deleteLocal);
+  }
+
   Future<void> _run(Future<SignInResult?> Function(AccountService) action) async {
     final l10n = context.l10n;
     final account = AppScope.read(context).account;
@@ -382,7 +411,7 @@ class _AccountState extends State<_Account> {
           spacing: 8,
           runSpacing: 8,
           children: [
-            OutlinedButton(onPressed: () => unawaited(account.signOut()), child: Text(l10n.signOut)),
+            OutlinedButton(onPressed: () => unawaited(_signOut(context)), child: Text(l10n.signOut)),
             TextButton(
               style: TextButton.styleFrom(foregroundColor: context.colors.error),
               onPressed: () async {

@@ -52,7 +52,7 @@ abstract final class OpenApp {
       if (message is! List || message.length != 2 || message[1] is! SendPort) return;
       if (message[0] == _finish) {
         await controller.sync();
-        await controller.dispatcher.flush();
+        await controller.deliver();
       }
       (message[1] as SendPort).send(true);
     });

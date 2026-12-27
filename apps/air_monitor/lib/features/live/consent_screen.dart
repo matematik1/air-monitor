@@ -42,13 +42,16 @@ class _ConsentScreenState extends State<_ConsentScreen> {
     final browser = await createBrowser(
       delegate: NavigationDelegate(
         onNavigationRequest: (request) {
-          if (!request.isMainFrame || BrowserRules.isAllowed(request.url)) return NavigationDecision.navigate;
+          if (BrowserRules.mayOpen(request)) return NavigationDecision.navigate;
           final uri = Uri.tryParse(request.url);
           // Google's privacy policy and terms open in the user's browser.
           if (uri != null && uri.scheme == 'https' && uri.host == 'policies.google.com') {
             unawaited(launchUrl(uri, mode: LaunchMode.externalApplication));
           }
           return NavigationDecision.prevent;
+        },
+        onPageStarted: (url) {
+          if (!BrowserRules.isAllowed(url)) unawaited(_browser?.loadRequest(Uri.parse('about:blank')));
         },
         onPageFinished: (url) {
           if (_done || !mounted || !BrowserRules.isResultPage(url)) return;

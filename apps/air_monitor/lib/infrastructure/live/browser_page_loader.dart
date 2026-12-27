@@ -4,9 +4,10 @@ import 'dart:io';
 
 import 'package:air_monitor_core/air_monitor_core.dart';
 import 'package:air_monitor_services/air_monitor_services.dart';
-import 'package:path_provider/path_provider.dart';
 import 'package:webview_flutter/webview_flutter.dart';
 import 'package:webview_win_floating/webview_win_floating.dart';
+
+import 'browser_data.dart';
 
 /// Which pages the built-in browser may open.
 abstract final class BrowserRules {
@@ -17,13 +18,18 @@ abstract final class BrowserRules {
     final uri = Uri.tryParse(url);
     if (uri == null || uri.scheme != 'https' || uri.userInfo.isNotEmpty || uri.port != 443) return false;
     if (uri.host == consentHost) return true;
-    // The other pages below /travel/flights/ are closed to programs by
-    // Google's robots.txt; "unsupported" and "sorry" are its refusals.
+    // Only the public result page; "unsupported" and "sorry" are Google's
+    // refusals. Nothing else below /travel/flights/ is opened.
     return uri.host == GoogleFlightsLink.host &&
         (uri.path == GoogleFlightsLink.path ||
             uri.path == '${GoogleFlightsLink.path}/unsupported' ||
             uri.path.startsWith('/sorry'));
   }
+
+  /// Android also asks about frames inside the page; Windows only ever asks
+  /// about the page itself and does not say so reliably.
+  static bool mayOpen(NavigationRequest request) =>
+      (Platform.isAndroid && !request.isMainFrame) || isAllowed(request.url);
 
   static bool isResultPage(String? url) {
     final uri = Uri.tryParse(url ?? '');
@@ -36,10 +42,8 @@ abstract final class BrowserRules {
 Future<WebViewController> createBrowser({NavigationDelegate? delegate}) async {
   final PlatformWebViewControllerCreationParams params;
   if (Platform.isWindows) {
-    final support = await getApplicationSupportDirectory();
-    params = WindowsWebViewControllerCreationParams(
-      userDataFolder: '${support.path}${Platform.pathSeparator}browser',
-    );
+    await BrowserData.ready();
+    params = WindowsWebViewControllerCreationParams(userDataFolder: (await BrowserData.folder()).path);
   } else {
     params = const PlatformWebViewControllerCreationParams();
   }
@@ -55,6 +59,11 @@ final class BrowserPageLoader implements PageLoader {
 
   /// Slow phones need most of it; without a connection the load fails at once.
   final Duration timeout;
+
+  /// For one call into the browser. Without it a hung browser process would
+  /// stop all checks until the app is restarted.
+  static const Duration _callTimeout = Duration(seconds: 10);
+
   Future<WebViewController>? _browser;
   bool _finished = false;
   bool _failed = false;
@@ -88,9 +97,12 @@ final class BrowserPageLoader implements PageLoader {
 
   Future<WebViewController> _create() => createBrowser(
     delegate: NavigationDelegate(
-      onNavigationRequest: (request) => !request.isMainFrame || BrowserRules.isAllowed(request.url)
-          ? NavigationDecision.navigate
-          : NavigationDecision.prevent,
+      onNavigationRequest: (request) =>
+          BrowserRules.mayOpen(request) ? NavigationDecision.navigate : NavigationDecision.prevent,
+      // Redirects on the server's side are not always announced before.
+      onPageStarted: (url) {
+        if (!BrowserRules.isAllowed(url)) _failed = true;
+      },
       onPageFinished: (url) => _finished = url != 'about:blank',
       onWebResourceError: (error) {
         // Windows reports only the page itself and leaves the flag out.
@@ -115,11 +127,11 @@ final class BrowserPageLoader implements PageLoader {
   Future<LoadedPage> load(Uri page) async {
     if (!BrowserRules.isAllowed(page.toString())) throw ArgumentError.value(page, 'page');
     final browser = await _open();
-    await _quietly(browser.runJavaScript(_markOld));
+    var isHealthy = await _quietly(browser.runJavaScript(_markOld));
     _finished = false;
     _failed = false;
     try {
-      await browser.loadRequest(page);
+      await browser.loadRequest(page).timeout(_callTimeout);
       return await waitForData(
         () => _look(browser),
         isFinished: () => _finished,
@@ -128,8 +140,12 @@ final class BrowserPageLoader implements PageLoader {
       );
     } finally {
       // Nothing keeps running on the page between checks.
-      await _quietly(browser.runJavaScript(_markOld));
-      await _quietly(browser.loadRequest(Uri.parse('about:blank')));
+      isHealthy = await _quietly(browser.runJavaScript(_markOld)) && isHealthy;
+      isHealthy = await _quietly(browser.loadRequest(Uri.parse('about:blank'))) && isHealthy;
+      // Windows keeps the addresses, and so the trips, in a plain file.
+      if (Platform.isWindows) isHealthy = await _quietly(browser.clearCache()) && isHealthy;
+      // A browser that crashed or hangs is replaced before the next page.
+      if (!isHealthy) _browser = null;
     }
   }
 
@@ -160,7 +176,7 @@ final class BrowserPageLoader implements PageLoader {
   Future<LoadedPage?> _look(WebViewController browser) async {
     Object? value;
     try {
-      value = await browser.runJavaScriptReturningResult(_read);
+      value = await browser.runJavaScriptReturningResult(_read).timeout(_callTimeout);
     } on Exception {
       return null; // between two documents
     }
@@ -185,11 +201,12 @@ final class BrowserPageLoader implements PageLoader {
     return LoadedPage(url, data is String ? data : null);
   }
 
-  static Future<void> _quietly(Future<void> action) async {
+  static Future<bool> _quietly(Future<void> action) async {
     try {
-      await action;
+      await action.timeout(_callTimeout);
+      return true;
     } on Exception {
-      // The next load reports the problem.
+      return false;
     }
   }
 }

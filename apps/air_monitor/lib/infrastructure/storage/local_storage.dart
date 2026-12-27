@@ -22,10 +22,10 @@ enum StorageProblem {
   /// Database exists but its key is gone; data cannot be decrypted.
   keyMissing,
 
-  /// Encryption library missing or the file cannot be decrypted.
+  /// The file cannot be decrypted with the key.
   cannotOpen,
 
-  /// Secure storage or file system failed.
+  /// Secure storage, the file system or the encryption library failed.
   unavailable,
 }
 
@@ -49,7 +49,7 @@ Future<LocalStorageState> openLocalStorage({
     final dir = directory ?? await getApplicationSupportDirectory();
     await dir.create(recursive: true);
     final file = File('${dir.path}${Platform.pathSeparator}$databaseFileName');
-    final key = await obtainDatabaseKey(keyStore ?? SecureDatabaseKeyStore(), databaseExists: await file.exists());
+    final key = await obtainDatabaseKey(keyStore ?? databaseKeyStore(), databaseExists: await file.exists());
     database = await openEncryptedDatabase(file, key);
     final profiles = ProfileRepository(database);
     final chosen = await DeviceStateRepository(database).read(DeviceStateRepository.activeProfile);
@@ -65,9 +65,14 @@ Future<LocalStorageState> openLocalStorage({
     return StorageReady(database: database, activeProfile: profile);
   } on DatabaseKeyMissing {
     return const StorageUnavailable(StorageProblem.keyMissing);
-  } on DatabaseOpenFailure {
+  } on DatabaseOpenFailure catch (e) {
     await database?.close();
-    return const StorageUnavailable(StorageProblem.cannotOpen);
+    // Without the encryption library the data itself is fine: starting over
+    // must not even be offered.
+    return StorageUnavailable(switch (e.problem) {
+      DatabaseOpenProblem.encryptionUnavailable => StorageProblem.unavailable,
+      DatabaseOpenProblem.wrongKeyOrCorrupt => StorageProblem.cannotOpen,
+    });
   } on Object {
     // Details deliberately not surfaced (may contain paths).
     await database?.close();
@@ -76,7 +81,7 @@ Future<LocalStorageState> openLocalStorage({
 }
 
 /// Moves an unreadable database aside so the app can start empty. Called
-/// only after the user confirmed; the old files stay on disk.
+/// only after the user confirmed; the old files and their key stay.
 Future<void> setAsideUnreadableStorage({Directory? directory, DatabaseKeyStore? keyStore, DateTime? now}) async {
   final dir = directory ?? await getApplicationSupportDirectory();
   final stamp = (now ?? DateTime.now()).toUtc().toIso8601String().replaceAll(RegExp('[:.]'), '-');
@@ -84,5 +89,5 @@ Future<void> setAsideUnreadableStorage({Directory? directory, DatabaseKeyStore? 
     final file = File('${dir.path}${Platform.pathSeparator}$databaseFileName$suffix');
     if (await file.exists()) await file.rename('${file.path}.unreadable-$stamp');
   }
-  await (keyStore ?? SecureDatabaseKeyStore()).delete();
+  await (keyStore ?? databaseKeyStore()).setAside('unreadable-$stamp');
 }

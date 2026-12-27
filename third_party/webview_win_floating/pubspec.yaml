@@ -1,0 +1,24 @@
+name: webview_win_floating
+description: WebView2 for webview_flutter on Windows. A reduced and patched copy, see PATCHES.md.
+homepage: https://github.com/jakky1/webview_win_floating
+version: 3.0.4
+publish_to: none
+
+environment:
+  sdk: '>=3.0.0 < 4.0.0'
+  flutter: ">=2.10.0"
+
+dependencies:
+  flutter:
+    sdk: flutter
+  plugin_platform_interface: ^2.1.0
+  webview_flutter_platform_interface: ^2.13.0
+  fullscreen_window: ^1.0.4
+
+flutter:
+  plugin:
+    implements: webview_flutter
+    platforms:
+      windows:
+        dartPluginClass: WindowsWebViewPlatform
+        pluginClass: WebviewWinFloatingPluginCApi
