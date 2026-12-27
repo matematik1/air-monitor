@@ -28,3 +28,7 @@ node_modules/
 
 # Release output
 dist/
+
+# Windows setup (C#)
+apps/windows_setup/bin/
+apps/windows_setup/obj/

@@ -1,0 +1,49 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- .NET Framework 4.8 is part of every Windows 11, so the setup is one
+       small file that needs nothing else. Built by tools/windows/build_setup.ps1. -->
+  <PropertyGroup>
+    <TargetFramework>net48</TargetFramework>
+    <OutputType>WinExe</OutputType>
+    <UseWPF>true</UseWPF>
+    <PlatformTarget>x64</PlatformTarget>
+    <LangVersion>latest</LangVersion>
+    <Nullable>enable</Nullable>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <RootNamespace>AirMonitor.Setup</RootNamespace>
+    <AssemblyName>AirMonitorSetup</AssemblyName>
+    <StartupObject>AirMonitor.Setup.Program</StartupObject>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <ApplicationIcon>..\air_monitor\windows\runner\resources\app_icon.ico</ApplicationIcon>
+    <GenerateSupportedRuntime>false</GenerateSupportedRuntime>
+    <AutoGenerateBindingRedirects>false</AutoGenerateBindingRedirects>
+    <SatelliteResourceLanguages>en</SatelliteResourceLanguages>
+    <DebugType Condition="'$(Configuration)' == 'Release'">none</DebugType>
+    <Deterministic>true</Deterministic>
+    <Product>Air Monitor</Product>
+    <Company>AirMonitorApp</Company>
+    <AssemblyTitle>Air Monitor Setup</AssemblyTitle>
+    <Copyright>© 2026 matematik1</Copyright>
+    <Version Condition="'$(Version)' == ''">0.0.0</Version>
+    <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
+  </PropertyGroup>
+
+  <!-- The one package this setup installs. Its hash is part of the program. -->
+  <ItemGroup>
+    <AssemblyMetadata Include="PackageUrl" Value="$(PackageUrl)" />
+    <AssemblyMetadata Include="PackageSha256" Value="$(PackageSha256)" />
+    <AssemblyMetadata Include="PackageSize" Value="$(PackageSize)" />
+    <AssemblyMetadata Include="UnpackedSize" Value="$(UnpackedSize)" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Reference Include="System.IO.Compression" />
+    <Reference Include="System.Net.Http" />
+    <Resource Include="..\air_monitor\windows\runner\resources\app_icon.ico" Link="app_icon.ico" />
+  </ItemGroup>
+
+  <Target Name="RequirePackage" BeforeTargets="CoreCompile" Condition="'$(PackageUrl)' == '' Or '$(PackageSha256)' == '' Or '$(PackageSize)' == '' Or '$(UnpackedSize)' == ''">
+    <Error Text="Build the setup with tools/windows/build_setup.ps1: it packs the app and passes its hash." />
+  </Target>
+
+</Project>

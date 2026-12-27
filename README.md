@@ -10,6 +10,21 @@
 - **Сповіщення.** На пристрій і в Telegram: ціна у вашій межі, помітне падіння, дешевша сусідня дата.
 - **Дані у вас.** База на пристрої зашифрована. Вхід в акаунт потрібен лише для синхронізації.
 
+## Встановлення на Windows
+
+Потрібен лише `AirMonitorSetup.exe` зі сторінки [Releases](https://github.com/matematik1/air-monitor/releases/latest). Він завантажує програму й усе, що їй треба, та ставить значки в меню «Пуск» і на робочий стіл.
+
+| Як запустити | Куди ставить | Для кого |
+|---|---|---|
+| звичайно | `%LOCALAPPDATA%\Programs\Air Monitor` | лише для вас, прав адміністратора не просить |
+| від імені адміністратора | `C:\ProgramData\Air Monitor` | для всіх користувачів ПК |
+
+Оновлення: запустіть новіший інсталер. Дані лишаються, а стеження триває далі. Видалення: Параметри Windows, розділ «Програми». Власні дані можна зберегти або стерти.
+
+Файл не має платного підпису, тому SmartScreen може попередити. Натисніть «Докладніше», потім «Виконати в будь-якому разі».
+
+Без вікна: `/quiet`, `/quiet /nodesktop`, `/uninstall /quiet`.
+
 ## Звідки ціни
 
 | Джерело | Що дає | Як підключене |
@@ -32,6 +47,14 @@ flutter build windows --release
 flutter build apk --release
 ```
 
+Інсталер для Windows (потрібен ще .NET SDK):
+
+```powershell
+powershell -ExecutionPolicy Bypass -File tools/windows/build_setup.ps1
+```
+
+У `dist/` з'являться ZIP програми та `AirMonitorSetup.exe`, який знає SHA-256 саме цього ZIP. Обидва файли разом ідуть у реліз `v<версія>`. Перевірка інсталера, яка не чіпає встановлену програму: збірка з `-Configuration Debug -SkipApp`, далі `tools/windows/test_setup.ps1`.
+
 APK потребує власного ключа підпису: файл `android/key.properties` із `storeFile`, `storePassword`, `keyAlias`, `keyPassword` (у git не потрапляє). Без нього збірка зупиниться. Для приватної проби з ключем налагодження задайте `$env:ORG_GRADLE_PROJECT_allowDebugSigning = 'true'`. Ключ бережіть: без нього встановлену програму не оновити.
 
 Перевірка живих цін на справжньому пристрої:
@@ -47,6 +70,7 @@ flutter build windows --debug -t tool/live_probe.dart
 | Папка | Вміст |
 |---|---|
 | `apps/air_monitor` | застосунок Flutter |
+| `apps/windows_setup` | інсталер для Windows (C#, WPF) |
 | `packages/air_monitor_core` | правила: гроші, критерії, сповіщення, свіжість цін |
 | `packages/air_monitor_data` | зашифрована база на пристрої |
 | `packages/air_monitor_services` | джерела цін, монітор, синхронізація |

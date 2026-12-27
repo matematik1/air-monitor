@@ -85,6 +85,8 @@ Threat model: `THREAT_MODEL_BF_v1.md`.
 | `packages/air_monitor_core` | Чисте доменне ядро (без I/O), див. §4.1–4.2 |
 | `packages/air_monitor_data` | Локальна зашифрована БД: drift schema v1, `openEncryptedExecutor` (fail-closed), `DatabaseKey`/`DatabaseKeyStore`, репозиторії з profile scope. Бінарник sqlite3mc завантажується build hook-ом `package:sqlite3` з GitHub release `simolus3/sqlite3.dart` і звіряється з sha256, зашитим у пакет |
 | `apps/air_monitor` | Flutter-клієнт Windows/Android. Flutter 3.50 винесено Material у пакет `material_ui`; локалізаційні делегати беруться з нього (`GlobalMaterialLocalizations.delegates`), а не з `flutter_localizations`. Переклади — `lib/l10n/*.arb` (uk, en). Темна тема — за замовчуванням. `AIR_MONITOR_ALLOW_DEMO` (dart-define) вмикає `FakeProvider` та DEMO-банер |
+| `apps/windows_setup` | Інсталер для Windows, див. §15 |
+| `tools/windows` | Збірка ZIP та інсталера, перевірка інсталера |
 | `tools/branding` | Генератор логотипу й іконок (Pillow): `python tools/branding/generate_icons.py apps/air_monitor` |
 | `design/logo` | Майстер-логотип 1024 px |
 
@@ -274,3 +276,14 @@ Travelpayouts Data API через `services/price-worker` (кеш 20 хв, до 
 ### Стеження за одним рейсом
 
 `Watches.flight` (схема v2) зберігає номер рейсу, наприклад `FR2204`. Дати й аеропорти тоді точні, інші рейси не враховуються.
+
+## 15. Інсталер для Windows (27.12.2026)
+
+`AirMonitorSetup.exe`: один файл на .NET Framework 4.8 (він є в кожній Windows 11), власне вікно на WPF.
+
+- **Що завантажує.** ZIP свого випуску з GitHub Releases, лише через HTTPS. SHA-256 і розмір зашиті в інсталер, тому інший файл він не розпакує. У ZIP є сама програма та бібліотеки Visual C++. Якщо немає Microsoft WebView2, завантажує інсталер Microsoft і перевіряє його підпис.
+- **Куди ставить.** Без прав адміністратора: `%LOCALAPPDATA%\Programs\Air Monitor`. З правами: `C:\ProgramData\Air Monitor`, де змінювати файли можуть лише адміністратори.
+- **Оновлення.** Нова версія розпаковується поруч і стає на місце старої одним перейменуванням; збій повертає стару. Шлях до програми не змінюється, тож значки, автозапуск і сповіщення працюють далі. Програму, яка стежила за цінами, інсталер запускає знову в треї.
+- **Видалення.** Через Параметри Windows. Прибирає лише те, що поставив, і автозапуск. Дані стирає тільки за окремою позначкою.
+- **Значки.** Мають той самий `AppUserModelID`, що й програма, тому сповіщення показують її назву й логотип.
+- **Збірка.** `tools/windows/build_setup.ps1` збирає в нейтральній папці, бо компілятори записують шляхи у файли; збірка з іменем облікового запису Windows зупиняється.
